@@ -172,7 +172,7 @@ export function startField(host: HTMLElement, ticker: Ticker, coarse: boolean): 
 
   const resize = () => {
     const rect = host.getBoundingClientRect();
-    const dprCap = tier === 'full' ? 1.5 : 1;
+    const dprCap = tier === 'full' ? 1.25 : 1;
     scale = Math.min(window.devicePixelRatio || 1, dprCap) * (tier === 'reduced' ? 0.7 : 1);
     width = Math.max(1, Math.round(rect.width * scale));
     height = Math.max(1, Math.round(rect.height * scale));
@@ -208,8 +208,14 @@ export function startField(host: HTMLElement, ticker: Ticker, coarse: boolean): 
     wake();
   };
 
+  let parity = 0;
+
   const draw = (dt: number) => {
-    if (!visible || tier === 'minimal') return false;
+    if (!visible) return false;
+    // At minimal nothing is drawn, but on a desktop frames keep coming so
+    // framebudget can see the headroom and climb back; a loop that stops cannot
+    // recover. A phone that got here stays on the poster and rests.
+    if (tier === 'minimal') return !coarse;
     if (needsFirst) {
       needsFirst = false;
       firstFrame = true;
@@ -223,6 +229,11 @@ export function startField(host: HTMLElement, ticker: Ticker, coarse: boolean): 
     pointer.y += (pointer.ty - pointer.y) * k;
     pointer.press += (pointer.target - pointer.press) * (1 - Math.exp(-dt * 3.5));
     if (!idle) time += dt * 0.55;
+
+    // With no pointer pressing on it the field only drifts, and half the frame
+    // rate is plenty for that.
+    parity ^= 1;
+    if (pointer.press < 0.02 && pointer.target === 0 && parity === 1 && !firstFrame) return !idle;
 
     const line = 0.62 * scale;
     gl.uniform2f(uRes, width, height);

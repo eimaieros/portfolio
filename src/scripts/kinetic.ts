@@ -11,6 +11,8 @@ interface Letter {
   cy: number;
   w: number;
   g: number;
+  qw: number;
+  qg: number;
 }
 
 export function startKinetic(root: HTMLElement, ticker: Ticker): () => void {
@@ -30,9 +32,22 @@ export function startKinetic(root: HTMLElement, ticker: Ticker): () => void {
     }
     letters = els.map((el) => {
       const r = el.getBoundingClientRect();
-      return { el, cx: r.left + r.width / 2 + scrollX, cy: r.top + r.height / 2 + scrollY, w: 125, g: 800 };
+      return { el, cx: r.left + r.width / 2 + scrollX, cy: r.top + r.height / 2 + scrollY, w: 125, g: 800, qw: 125, qg: 800 };
     });
     radius = Math.max(140, innerWidth * 0.16);
+  };
+
+  // Values are quantised before they are written: every distinct pair of
+  // axis values is a new glyph outline to rasterise at display size, so
+  // fewer distinct pairs means more glyph cache hits and cheaper frames.
+  const write = (l: Letter, w: number, g: number) => {
+    const qw = Math.round(w);
+    const qg = Math.round(g / 10) * 10;
+    if (qw === l.qw && qg === l.qg) return;
+    l.qw = qw;
+    l.qg = qg;
+    l.el.style.setProperty('--wdth', String(qw));
+    l.el.style.setProperty('--wght', String(qg));
   };
 
   const sub = ticker.add((dt) => {
@@ -48,20 +63,15 @@ export function startKinetic(root: HTMLElement, ticker: Ticker): () => void {
         tw = 125 - 50 * f;
         tg = 800 + 100 * f;
       }
-      const nw = l.w + (tw - l.w) * k;
-      const ng = l.g + (tg - l.g) * k;
-      if (Math.abs(nw - l.w) > 0.05 || Math.abs(ng - l.g) > 0.1) {
-        l.w = nw;
-        l.g = ng;
-        l.el.style.setProperty('--wdth', nw.toFixed(1));
-        l.el.style.setProperty('--wght', ng.toFixed(0));
-        moving = true;
-      } else if (l.w !== tw || l.g !== tg) {
+      l.w += (tw - l.w) * k;
+      l.g += (tg - l.g) * k;
+      if (Math.abs(tw - l.w) < 0.3 && Math.abs(tg - l.g) < 1) {
         l.w = tw;
         l.g = tg;
-        l.el.style.setProperty('--wdth', String(tw));
-        l.el.style.setProperty('--wght', String(tg));
+      } else {
+        moving = true;
       }
+      write(l, l.w, l.g);
     }
     return moving;
   });
