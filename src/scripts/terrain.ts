@@ -10,7 +10,21 @@
  * contours of the surface you see. Hash, fbm and levels match src/lib/field.ts.
  */
 import type { Ticker } from './ticker';
-import { LEVELS, MAJOR_EVERY } from '../lib/field';
+import { LEVELS, MAJOR_EVERY, height as groundHeight } from '../lib/field';
+
+/** The ground the camera can travel over (field units). */
+const X0 = -1.2;
+const X1 = 4.8;
+const Z0 = -1.2;
+const Z1 = 3.6;
+/** The four cases, as peaks the camera flies past in the work section. */
+// Spaced so each summit sits right of centre while its case is on screen.
+export const PEAKS: [number, number][] = [
+  [2.45, 1.05],
+  [2.98, 1.5],
+  [3.52, 1.0],
+  [4.05, 1.45],
+];
 
 const NOISE = `
 uvec2 pcg(uvec2 v) {
@@ -51,12 +65,18 @@ uniform float uSpike;
 uniform vec2 uSpikeAt;
 uniform vec2 uPointer;
 uniform float uPress;
+uniform vec4 uPeaks[4];
 float level(vec2 q) {
   vec2 d = q - uSpikeAt;
   vec2 p = q - uPointer;
-  return field(q, uTime)
+  float v = field(q, uTime)
     + uSpike * exp(-dot(d, d) * 16.0)
     + uPress * 0.05 * exp(-dot(p, p) * 30.0);
+  for (int i = 0; i < 4; i++) {
+    vec2 e = q - uPeaks[i].xy;
+    v += uPeaks[i].z * exp(-dot(e, e) * 22.0);
+  }
+  return v;
 }`;
 
 const VERT = `#version 300 es
@@ -103,7 +123,12 @@ void main() {
 
   vec2 dp = vQ - uPointer;
   vec2 ds = vQ - uSpikeAt;
-  float warm = clamp(exp(-dot(dp, dp) * 16.0) * uPress * 1.2 + exp(-dot(ds, ds) * 16.0) * uGlow * 1.15, 0.0, 1.0);
+  float heat = exp(-dot(dp, dp) * 16.0) * uPress * 1.2 + exp(-dot(ds, ds) * 16.0) * uGlow * 1.15;
+  for (int i = 0; i < 4; i++) {
+    vec2 e = vQ - uPeaks[i].xy;
+    heat += exp(-dot(e, e) * 22.0) * uPeaks[i].w;
+  }
+  float warm = clamp(heat, 0.0, 1.0);
 
   vec3 bg = vec3(0.043, 0.043, 0.047);
   vec3 ink = vec3(0.929, 0.922, 0.902);
@@ -111,7 +136,7 @@ void main() {
   float alpha = mix(mix(0.15, 0.36, major) * (1.0 + 0.4 * uBoost), 0.95, warm * 0.85);
 
   float fog = 1.0 - smoothstep(uFog.x, uFog.y, vDepth);
-  vec2 edge = min(vQ - vec2(-0.6, -0.9), vec2(2.2, 2.4) - vQ);
+  vec2 edge = min(vQ - vec2(${X0.toFixed(2)}, ${Z0.toFixed(2)}), vec2(${X1.toFixed(2)}, ${Z1.toFixed(2)}) - vQ);
   float fade = smoothstep(0.0, 0.45, min(edge.x, edge.y));
   outColor = vec4(mix(bg, mix(ink, hot, warm), line * alpha * fog * fade), 1.0);
 }`;
@@ -120,7 +145,12 @@ export type Tier = 'full' | 'reduced' | 'minimal';
 
 export interface TerrainHandle {
   setTier(tier: Tier): void;
-  setProgress(s: number): void;
+  /** Position along the page: 0–1 the introduction, then one unit per section up to 6. */
+  setFlight(t: number): void;
+  /** Raise and light one case's peak (0–3), or none (−1). */
+  setFocus(index: number): void;
+  /** Called after each drawn frame with the peaks' summits in host pixels. */
+  onPeaks(cb: ((points: { x: number; y: number; on: boolean }[]) => void) | null): void;
   destroy(): void;
 }
 
@@ -155,39 +185,95 @@ interface Camera {
   dist: number;
 }
 
-/** Where the camera is for a given scroll progress s (0 = top of the page). */
-function cameraAt(s: number, aspect: number): Camera & { lift: number; spike: number; glow: number; tilt: number } {
+/** Everything the camera and the ground do at one point of the flight. */
+interface Params {
+  pitch: number;
+  yaw: number;
+  fov: number;
+  tx: number;
+  ty: number;
+  tz: number;
+  dist: number;
+  lift: number;
+  spike: number;
+  glow: number;
+  peaks: number;
+  tilt: number;
+}
+
+/** The introduction, s from 0 (the poster, seen from above) to 1. */
+function introParams(s: number, aspect: number): Params {
   const tilt = smooth(0.06, 0.42, s);
   const rise = smooth(0.4, 0.7, s);
   const settle = smooth(0.74, 1, s);
-
-  const pitch = mix(90, 33, tilt) - 5 * settle;
-  const yaw = mix(0, -16, tilt) - 10 * settle;
   const fov = mix(12, 36, tilt);
   // On a wide screen the peak sits right of centre, beside the text; on a
   // phone held upright it moves to the middle so it stays whole.
   const side = clamp((aspect - 0.7) / 0.9);
-  const target: V3 = [
-    mix(BOX_CENTER[0], SPIKE[0] - 0.47 * side, tilt),
-    mix(0, 0.16, tilt) + 0.06 * rise,
-    mix(BOX_CENTER[2], SPIKE[1] + 0.04, tilt),
-  ];
   // Dolly zoom: keep the framed area the same size while the lens widens, so
-  // the poster (cover-fitted 1.6 × 1 box) and the first frame line up. Once
-  // tilted, the camera pulls back to keep the whole peak in frame.
+  // the poster (cover-fitted 1.6 × 1 box) and the first frame line up.
   const halfH = (aspect > 1.6 ? 1.6 / aspect : 1) / 2;
-  const dist = (halfH / Math.tan((fov * RAD) / 2)) * (1 + 0.38 * tilt + 0.12 * settle);
+  return {
+    pitch: mix(90, 33, tilt) - 5 * settle,
+    yaw: mix(0, -16, tilt) - 10 * settle,
+    fov,
+    tx: mix(BOX_CENTER[0], SPIKE[0] - 0.47 * side, tilt),
+    ty: mix(0, 0.16, tilt) + 0.06 * rise,
+    tz: mix(BOX_CENTER[2], SPIKE[1] + 0.04, tilt),
+    dist: (halfH / Math.tan((fov * RAD) / 2)) * (1 + 0.38 * tilt + 0.12 * settle),
+    lift: mix(0, 1.05, tilt),
+    spike: 0.6 * rise,
+    glow: rise,
+    peaks: 0,
+    tilt,
+  };
+}
 
-  const p = pitch * RAD;
-  const y = yaw * RAD;
-  const offset: V3 = [dist * Math.cos(p) * Math.sin(y), dist * Math.sin(p), dist * Math.cos(p) * Math.cos(y)];
+/**
+ * The rest of the page, one waypoint per section: t = 1 is the end of the
+ * introduction, 2 and 3 the first and last case, 4 the lab, 5 the about
+ * section, and 6 the contact, back over the poster where the page began.
+ */
+function waypoints(aspect: number): Params[] {
+  const side = clamp((aspect - 0.7) / 0.9);
+  const at = (o: Partial<Params>): Params => ({
+    pitch: 30, yaw: 0, fov: 38, tx: 0, ty: 0.2, tz: 1.3, dist: 2.4,
+    lift: 1.05, spike: 0, glow: 0, peaks: 1, tilt: 1, ...o,
+  });
+  return [
+    introParams(1, aspect),
+    at({ tx: 2.45 - 0.2 * side, yaw: -8 }),
+    at({ tx: 4.05 - 0.2 * side, yaw: 8 }),
+    at({ tx: 3.0, ty: 0.05, tz: 2.5, pitch: 17, yaw: 24, fov: 44, dist: 2.0, lift: 0.9, peaks: 0.12 }),
+    at({ tx: 1.3, ty: 0.05, tz: 2.6, pitch: 23, yaw: -14, fov: 40, dist: 2.2, lift: 0.9, peaks: 0 }),
+    introParams(0, aspect),
+  ];
+}
+
+const FLIGHT_END = 6;
+
+function flightParams(t: number, aspect: number, way: Params[]): Params {
+  if (t <= 1) return introParams(clamp(t), aspect);
+  const k = Math.min(way.length - 2, Math.floor(t - 1));
+  const f = smooth(0, 1, t - 1 - k);
+  const a = way[k];
+  const b = way[k + 1];
+  const out = { ...a };
+  for (const key of Object.keys(a) as (keyof Params)[]) out[key] = mix(a[key], b[key], f);
+  return out;
+}
+
+function cameraFrom(p: Params): Camera & Params {
+  const target: V3 = [p.tx, p.ty, p.tz];
+  const pr = p.pitch * RAD;
+  const yr = p.yaw * RAD;
+  const offset: V3 = [p.dist * Math.cos(pr) * Math.sin(yr), p.dist * Math.sin(pr), p.dist * Math.cos(pr) * Math.cos(yr)];
   const eye: V3 = [target[0] + offset[0], target[1] + offset[1], target[2] + offset[2]];
-  const upHint: V3 = [-Math.sin(p) * Math.sin(y), Math.cos(p), -Math.sin(p) * Math.cos(y)];
+  const upHint: V3 = [-Math.sin(pr) * Math.sin(yr), Math.cos(pr), -Math.sin(pr) * Math.cos(yr)];
   const fwd = norm(sub(target, eye));
   const right = norm(cross(fwd, upHint));
   const up = cross(right, fwd);
-
-  return { eye, right, up, fwd, fov, dist, lift: mix(0, 1.05, tilt), spike: 0.6 * rise, glow: rise, tilt };
+  return { ...p, eye, right, up, fwd };
 }
 
 function viewProj(c: Camera, aspect: number): Float32Array {
@@ -233,10 +319,10 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLSh
 
 /** A grid over the poster box, with margin so the edges stay out of frame. */
 function grid(step: number): { verts: Float32Array; idx: Uint16Array | Uint32Array } {
-  const x0 = -0.6;
-  const x1 = 2.2;
-  const z0 = -0.9;
-  const z1 = 2.4;
+  const x0 = X0;
+  const x1 = X1;
+  const z0 = Z0;
+  const z1 = Z1;
   const nx = Math.round((x1 - x0) / step) + 1;
   const nz = Math.round((z1 - z0) / step) + 1;
   const verts = new Float32Array(nx * nz * 2);
@@ -322,6 +408,7 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
       fog: u('uFog'),
       glow: u('uGlow'),
       boost: u('uBoost'),
+      peaks: u('uPeaks[0]'),
     };
     gl.useProgram(prog);
     gl.uniform2f(u('uSpikeAt'), SPIKE[0], SPIKE[1]);
@@ -365,7 +452,13 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
   let lastDraw = -1e9;
   let progress = 0;
   let shown = 0;
-  let cam = cameraAt(0, 1.6);
+  let way = waypoints(1.6);
+  let cam = cameraFrom(introParams(0, 1.6));
+  let focusTarget = -1;
+  const focus = [0, 0, 0, 0];
+  const peakData = new Float32Array(16);
+  let onPeaks: ((points: { x: number; y: number; on: boolean }[]) => void) | null = null;
+  const points = PEAKS.map(() => ({ x: 0, y: 0, on: false }));
 
   const pointer = { x: 0.8, y: 0.5, tx: 0.8, ty: 0.5, press: 0, target: 0, cx: 0, cy: 0 };
 
@@ -378,9 +471,10 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     canvas.width = width;
     canvas.height = height;
     gl.viewport(0, 0, width, height);
+    way = waypoints(rect.width / Math.max(1, rect.height));
     // Lite interpolates the level between vertices, so it gets the finer mesh:
     // vertices are cheap, and flat ground needs them to keep its curves.
-    const step = tier === 'full' ? 0.012 : 0.008;
+    const step = tier === 'full' ? 0.013 : 0.011;
     if (step !== meshStep) {
       meshStep = step;
       upload(step);
@@ -434,9 +528,12 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     pointer.y += (pointer.ty - pointer.y) * k;
     pointer.press += (pointer.target - pointer.press) * (1 - Math.exp(-dt * 3.5));
     const before = shown;
-    shown += (progress - shown) * (1 - Math.exp(-dt * 6));
+    shown += (progress - shown) * (1 - Math.exp(-dt * 7));
     if (Math.abs(progress - shown) < 0.0005) shown = progress;
-    const moving = shown !== before || Math.abs(pointer.press - pointer.target) > 0.002;
+    const moving =
+      shown !== before ||
+      Math.abs(pointer.press - pointer.target) > 0.002 ||
+      focus.some((f, i) => Math.abs(f - (focusTarget === i ? 1 : 0)) > 0.003);
     if (!idle) time += dt * 0.55;
 
     // Paced by time, not by the display: about 60 draws a second while
@@ -447,15 +544,42 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     lastDraw = now;
 
     const aspect = width / height;
-    cam = cameraAt(shown, aspect);
+    const fp = flightParams(shown, aspect, way);
+    cam = cameraFrom(fp);
     if (pointer.target) aim();
+    for (let i = 0; i < 4; i++) {
+      focus[i] += ((focusTarget === i ? 1 : 0) - focus[i]) * (1 - Math.exp(-dt * 5));
+      peakData[i * 4] = PEAKS[i][0];
+      peakData[i * 4 + 1] = PEAKS[i][1];
+      peakData[i * 4 + 2] = 0.3 * fp.peaks * (1 + 0.55 * focus[i]);
+      peakData[i * 4 + 3] = fp.peaks * (0.2 + 0.8 * focus[i]);
+    }
     const { prog, loc } = tier === 'full' ? full : lite;
     gl.useProgram(prog);
-    gl.uniformMatrix4fv(loc.viewProj, false, viewProj(cam, aspect));
+    const matrix = viewProj(cam, aspect);
+    gl.uniformMatrix4fv(loc.viewProj, false, matrix);
     gl.uniform1f(loc.lift, cam.lift);
     gl.uniform1f(loc.spike, cam.spike);
     gl.uniform1f(loc.glow, cam.glow);
     gl.uniform1f(loc.boost, cam.tilt);
+    gl.uniform4fv(loc.peaks, peakData);
+    if (onPeaks) {
+      // Where each peak's summit lands on screen, for the labels in the page.
+      const rect = host.getBoundingClientRect();
+      for (let i = 0; i < 4; i++) {
+        const [px, pz] = PEAKS[i];
+        const py = (groundHeight(px, pz, time) + peakData[i * 4 + 2] - 0.38) * cam.lift + 0.05;
+        const cx = matrix[0] * px + matrix[4] * py + matrix[8] * pz + matrix[12];
+        const cy = matrix[1] * px + matrix[5] * py + matrix[9] * pz + matrix[13];
+        const cw = matrix[3] * px + matrix[7] * py + matrix[11] * pz + matrix[15];
+        const nx = cx / cw;
+        const ny = cy / cw;
+        points[i].on = cw > 0 && fp.peaks > 0.6 && Math.abs(nx) < 1.05 && Math.abs(ny) < 1.05;
+        points[i].x = (nx * 0.5 + 0.5) * rect.width;
+        points[i].y = (0.5 - ny * 0.5) * rect.height;
+      }
+      onPeaks(points);
+    }
     gl.uniform1f(loc.time, time);
     gl.uniform2f(loc.pointer, pointer.x, pointer.y);
     gl.uniform1f(loc.press, pointer.press);
@@ -482,7 +606,8 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
   });
   io.observe(host);
 
-  const zone = host.closest('[data-scene]') ?? host.parentElement ?? host;
+  // The ground sits behind the whole page, so the whole page moves it.
+  const zone = document.documentElement;
   zone.addEventListener('pointermove', onMove as EventListener, { passive: true });
   zone.addEventListener('pointerdown', onMove as EventListener, { passive: true });
   zone.addEventListener('pointerleave', onLeave, { passive: true });
@@ -505,10 +630,19 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
       }
       resize();
     },
-    setProgress(s) {
-      progress = clamp(s);
+    setFlight(t) {
+      progress = clamp(t, 0, FLIGHT_END);
       if (coarse) activeUntil = performance.now() + 1200;
       wake();
+    },
+    setFocus(index) {
+      if (index === focusTarget) return;
+      focusTarget = index;
+      activeUntil = performance.now() + 1600;
+      wake();
+    },
+    onPeaks(cb) {
+      onPeaks = cb;
     },
     destroy() {
       subscription.remove();

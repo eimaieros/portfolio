@@ -93,6 +93,13 @@ const speculation = {
 
     <script is:inline>
       document.documentElement.classList.add('js');
+      // The opening sequence plays once per visit, on a wide screen, with motion allowed.
+      try {
+        if (location.pathname === '/' && !sessionStorage.getItem('intro') && matchMedia('(min-width: 900px) and (prefers-reduced-motion: no-preference)').matches) {
+          document.documentElement.classList.add('intro');
+          sessionStorage.setItem('intro', '1');
+        }
+      } catch (_) {}
       // The next page opens from the point that was clicked (main.ts records it).
       addEventListener('pagereveal', function (e) {
         var o = null;

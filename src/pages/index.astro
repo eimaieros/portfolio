@@ -2,7 +2,8 @@
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import Scene from '../components/Scene.astro';
-import WorkList from '../components/WorkList.astro';
+import WorkAtlas from '../components/WorkAtlas.astro';
+import World from '../components/World.astro';
 import Icon from '../components/Icon.astro';
 import Split from '../components/Split.astro';
 import { site } from '../data/site';
@@ -12,6 +13,7 @@ import { intro, capabilities, path, quotes } from '../data/about';
 const title = `${site.name} — ${site.role}, Lisbon`;
 ---
 <Base title={title}>
+  <World />
   <Scene />
 
   <section class="section" id="work" aria-labelledby="work-title" data-xray="section · work">
@@ -20,7 +22,9 @@ const title = `${site.name} — ${site.role}, Lisbon`;
         <h2 class="section-title" id="work-title" data-reveal>Selected work</h2>
         <p class="label" data-reveal>(0{featured.length}) cases</p>
       </div>
-      <WorkList items={featured} />
+    </div>
+    <WorkAtlas items={featured} />
+    <div class="wrap">
       <div class="work-more">
         <ul class="label">
           {lab.map((c) => <li><a class="link" href={`/work/${c.slug}/`}>{c.title}</a></li>)}
@@ -51,7 +55,7 @@ const title = `${site.name} — ${site.role}, Lisbon`;
     </div>
   </section>
 
-  <section class="section" id="lab" aria-labelledby="lab-title" data-xray="section · lab">
+  <section class="section" id="lab" aria-labelledby="lab-title" data-flight="4" data-xray="section · lab">
     <div class="wrap">
       <div class="section-head">
         <h2 class="section-title" id="lab-title" data-reveal>Lab</h2>
@@ -114,7 +118,7 @@ const title = `${site.name} — ${site.role}, Lisbon`;
     </div>
   </section>
 
-  <section class="section" id="about" aria-labelledby="about-title" data-xray="section · about">
+  <section class="section" id="about" aria-labelledby="about-title" data-flight="5" data-xray="section · about">
     <div class="wrap">
       <div class="section-head">
         <h2 class="section-title" id="about-title" data-reveal>About</h2>
@@ -183,7 +187,7 @@ const title = `${site.name} — ${site.role}, Lisbon`;
     </div>
   </div>
 
-  <section class="section contact" id="contact" aria-labelledby="contact-title" data-xray="section · contact">
+  <section class="section contact" id="contact" aria-labelledby="contact-title" data-flight="6" data-xray="section · contact">
     <div class="wrap">
       <p class="label" data-reveal>It is <span data-clock>--:--</span> in Lisbon</p>
       <h2 class="contact__title" id="contact-title" data-reveal style="margin-top:1.5rem">Let’s build something that holds.</h2>

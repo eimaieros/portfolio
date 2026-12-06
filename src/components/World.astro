@@ -1,0 +1,28 @@
+---
+/**
+ * The ground behind the whole home page: the contour poster (drawn at build
+ * time) until the WebGL terrain takes over, a shade for the introduction, a
+ * dimmer for the stretches with text to read, and the labels that ride on the
+ * case peaks. The scroll position moves the camera (src/scripts/main.ts).
+ */
+import { posterPaths } from '../lib/field';
+import { featured } from '../data/work';
+
+const { minor, major } = posterPaths();
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+<div class="world" data-world aria-hidden="true">
+  <div class="hero__field" data-field>
+    <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" focusable="false">
+      <path class="poster__minor" d={minor} fill="none" stroke="rgb(237 235 230 / 0.15)" stroke-width="1.15" vector-effect="non-scaling-stroke" />
+      <path class="poster__major" d={major} fill="none" stroke="rgb(237 235 230 / 0.36)" stroke-width="1.25" vector-effect="non-scaling-stroke" />
+    </svg>
+  </div>
+  <div class="world__shade"></div>
+  <div class="world__dim"></div>
+  <ol class="world__marks">
+    {featured.slice(0, 4).map((c, i) => (
+      <li class="world__mark" data-mark={i}><span>{pad(i + 1)}</span>{c.title}</li>
+    ))}
+  </ol>
+</div>

@@ -1,16 +1,14 @@
 ---
 /**
  * The introduction: the hero, then four short steps that scroll over a
- * sticky stage. On the stage the contour map tilts into a landscape and the
- * traffic spike rises (src/scripts/terrain.ts). Without WebGL, or with
- * reduced motion, the stage keeps the SVG poster and the steps read the same.
+ * sticky stage. Behind it (World.astro) the contour map tilts into a
+ * landscape and the traffic spike rises (src/scripts/terrain.ts). Without
+ * WebGL, or with reduced motion, the poster stays and the steps read the same.
  */
-import { posterPaths } from '../lib/field';
 import { site } from '../data/site';
 import Icon from './Icon.astro';
 import Split from './Split.astro';
 
-const { minor, major } = posterPaths();
 const lines = ['Rodrigo', 'Figueiredo'];
 let i = 0;
 
@@ -30,13 +28,6 @@ const numbers = [
 ---
 <section class="scene" data-scene aria-labelledby="hero-title" data-xray="section · scene (sticky stage + steps)">
   <div class="scene__stage" aria-hidden="true">
-    <div class="hero__field" data-field>
-      <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" focusable="false">
-        <path d={minor} fill="none" stroke="rgb(237 235 230 / 0.15)" stroke-width="1.15" vector-effect="non-scaling-stroke" />
-        <path d={major} fill="none" stroke="rgb(237 235 230 / 0.36)" stroke-width="1.25" vector-effect="non-scaling-stroke" />
-      </svg>
-    </div>
-    <div class="scene__shade"></div>
     <div class="scene__meter">
       <span class="label">Load</span>
       <span class="scene__bar"><span></span></span>

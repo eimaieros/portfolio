@@ -1,0 +1,34 @@
+---
+/**
+ * The selected work as an atlas: on a wide screen the section pins and the
+ * cases slide past while the camera flies along their peaks (motion.ts); on a
+ * phone, or with reduced motion, it is a plain list.
+ */
+import type { Case } from '../data/work';
+import CaseCover from './CaseCover.astro';
+
+interface Props {
+  items: Case[];
+}
+const { items } = Astro.props;
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+<div class="atlas" data-atlas data-flight="2,3" data-xray="div · work atlas (pinned)">
+  <div class="atlas__track" data-atlas-track>
+    {items.map((item, n) => (
+      <article class="atlas__panel" data-atlas-panel={n} data-cursor="Open">
+        <div class="atlas__text">
+          <p class="atlas__index label">{pad(n + 1)} / {pad(items.length)}</p>
+          <h3 class="atlas__title" style={`view-transition-name: title-${item.slug}`}>
+            <a href={`/work/${item.slug}/`}>{item.title}</a>
+          </h3>
+          <p class="atlas__summary">{item.summary}</p>
+          <p class="atlas__meta label">{item.kind}, {item.year}</p>
+        </div>
+        <div class="atlas__cover" style={`view-transition-name: cover-${item.slug}`}>
+          <CaseCover item={item} widths={[480, 800, 1200]} sizes="(max-width: 900px) 92vw, 34vw" />
+        </div>
+      </article>
+    ))}
+  </div>
+</div>

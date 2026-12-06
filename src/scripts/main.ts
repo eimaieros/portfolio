@@ -115,7 +115,7 @@ if (kinetic && finePointer.matches && !reducedMotion.matches) {
   import('./kinetic').then(({ startKinetic }) => startKinetic(kinetic, ticker));
 }
 
-/* ---------- scene: scroll progress drives the terrain ---------- */
+/* ---------- the flight: scroll position drives the terrain across the page ---------- */
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (a: number, b: number, v: number) => {
@@ -124,37 +124,102 @@ const smooth = (a: number, b: number, v: number) => {
 };
 
 const scene = document.querySelector<HTMLElement>('[data-scene]');
+const world = document.querySelector<HTMLElement>('[data-world]');
 const meterLabel = scene?.querySelector<HTMLElement>('[data-meter-label]');
-let sceneProgress = 0;
-let sceneQueued = false;
+const marks = [...document.querySelectorAll<HTMLElement>('[data-mark]')];
+let flight = 0;
+let flightQueued = false;
+let anchors: { y: number; t: number }[] = [];
 
-function updateScene() {
-  sceneQueued = false;
-  if (!scene) return;
-  const r = scene.getBoundingClientRect();
-  const total = r.height - innerHeight;
-  const s = total > 0 ? clamp01(-r.top / total) : 0;
-  sceneProgress = s;
-  field?.setProgress(s);
-  scene.style.setProperty('--shade', smooth(0.05, 0.18, s).toFixed(3));
-  scene.style.setProperty('--meter', (smooth(0.1, 0.18, s) * (1 - smooth(0.94, 1, s))).toFixed(3));
-  scene.style.setProperty('--load', (smooth(0.38, 0.68, s) * (1 - 0.4 * smooth(0.78, 1, s)) + 0.04).toFixed(3));
-  if (meterLabel) meterLabel.textContent = s < 0.38 ? 'quiet' : s < 0.58 ? 'rising' : s < 0.78 ? 'peak' : 'holding';
+/**
+ * Anchors map scroll positions to points of the flight: the introduction
+ * covers 0–1, and every section marked data-flight="from[,to]" adds its own
+ * (from at its top, to when its end reaches the bottom of the screen).
+ */
+function measureFlight() {
+  const list: { y: number; t: number }[] = [];
+  const top = (el: Element) => el.getBoundingClientRect().top + scrollY;
+  const max = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+  if (scene) {
+    const y = top(scene);
+    list.push({ y, t: 0 }, { y: y + scene.offsetHeight - innerHeight, t: 1 });
+  }
+  document.querySelectorAll<HTMLElement>('[data-flight]').forEach((el) => {
+    // A pinned section lives inside a spacer that holds its scroll length.
+    const box = el.parentElement?.classList.contains('pin-spacer') ? el.parentElement : el;
+    const [from, to] = (el.dataset.flight ?? '').split(',').map(Number);
+    const y = top(box);
+    if (!Number.isNaN(from)) list.push({ y, t: from });
+    if (to !== undefined && !Number.isNaN(to)) list.push({ y: y + box.offsetHeight - innerHeight, t: to });
+  });
+  list.sort((p, q) => p.t - q.t);
+  let last = -Infinity;
+  for (const anchor of list) {
+    anchor.y = Math.min(Math.max(anchor.y, last), max);
+    last = anchor.y;
+  }
+  anchors = list;
 }
 
-if (scene) {
-  addEventListener(
-    'scroll',
-    () => {
-      if (sceneQueued) return;
-      sceneQueued = true;
-      requestAnimationFrame(updateScene);
-    },
-    { passive: true },
-  );
-  addEventListener('resize', updateScene, { passive: true });
-  updateScene();
+function flightAt(y: number) {
+  if (!anchors.length) return 0;
+  if (y <= anchors[0].y) return anchors[0].t;
+  for (let i = 1; i < anchors.length; i++) {
+    const a = anchors[i - 1];
+    const b = anchors[i];
+    if (y <= b.y) return b.y > a.y ? a.t + ((y - a.y) / (b.y - a.y)) * (b.t - a.t) : b.t;
+  }
+  return anchors[anchors.length - 1].t;
 }
+
+// How much the ground is dimmed under each stretch of the page: not at all
+// while it is the subject, more where there is text to read.
+const DIM = [0, 0, 0.08, 0.08, 0.5, 0.6, 0];
+const dimAt = (t: number) => {
+  const k = Math.min(DIM.length - 2, Math.floor(t));
+  return DIM[k] + (DIM[k + 1] - DIM[k]) * smooth(0, 1, t - k);
+};
+
+function updateFlight() {
+  flightQueued = false;
+  const t = flightAt(scrollY);
+  flight = t;
+  field?.setFlight(t);
+  const s = clamp01(t);
+  if (world) {
+    world.style.setProperty('--shade', (smooth(0.05, 0.18, s) * (1 - smooth(1, 1.4, t))).toFixed(3));
+    world.style.setProperty('--dim', dimAt(t).toFixed(3));
+  }
+  if (scene) {
+    scene.style.setProperty('--meter', (smooth(0.1, 0.18, s) * (1 - smooth(0.94, 1, t))).toFixed(3));
+    scene.style.setProperty('--load', (smooth(0.38, 0.68, s) * (1 - 0.4 * smooth(0.78, 1, s)) + 0.04).toFixed(3));
+    if (meterLabel) meterLabel.textContent = s < 0.38 ? 'quiet' : s < 0.58 ? 'rising' : s < 0.78 ? 'peak' : 'holding';
+  }
+  document.documentElement.style.setProperty('--flight', t.toFixed(4));
+}
+
+const queueFlight = () => {
+  if (flightQueued) return;
+  flightQueued = true;
+  requestAnimationFrame(updateFlight);
+};
+
+if (scene || world) {
+  const remeasure = () => {
+    measureFlight();
+    updateFlight();
+  };
+  addEventListener('scroll', queueFlight, { passive: true });
+  addEventListener('resize', remeasure, { passive: true });
+  addEventListener('load', remeasure, { once: true });
+  document.fonts?.ready.then(remeasure);
+  // The motion layer pins sections, which changes every position below them.
+  document.addEventListener('motion:refresh', remeasure);
+  remeasure();
+}
+
+// The motion layer says which case is in front; its peak rises and lights.
+document.addEventListener('flight:focus', (e) => field?.setFocus((e as CustomEvent<number>).detail));
 
 const fieldHost = document.querySelector<HTMLElement>('[data-field]');
 if (fieldHost && !reducedMotion.matches) {
@@ -167,12 +232,42 @@ if (fieldHost && !reducedMotion.matches) {
     import('./terrain').then(({ startTerrain }) => {
       field = startTerrain(fieldHost, ticker, !finePointer.matches);
       field?.setTier(fb.report().tier as Tier);
-      field?.setProgress(sceneProgress);
+      field?.setFlight(flight);
+      if (marks.length) {
+        // Labels ride on the summits of the case peaks.
+        field?.onPeaks((points) => {
+          points.forEach((p, i) => {
+            const mark = marks[i];
+            if (!mark) return;
+            mark.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
+            mark.dataset.on = String(p.on);
+          });
+        });
+      }
     });
   };
   const arm = () => events.forEach((ev) => addEventListener(ev, begin, { passive: true, once: true }));
   if (document.readyState === 'complete') arm();
   else addEventListener('load', arm, { once: true });
+}
+
+/* ---------- motion layer: smooth scroll, reveals, the work atlas, cursor ---------- */
+
+if (!reducedMotion.matches) {
+  // After the page has loaded and the main thread is quiet: the motion layer
+  // only matters once someone scrolls, so it stays out of the first paint.
+  const loadMotion = () => import('./motion').then(({ startMotion }) => startMotion({ ticker, fine: finePointer.matches }));
+  const whenIdle = () =>
+    'requestIdleCallback' in window ? requestIdleCallback(loadMotion, { timeout: 1200 }) : setTimeout(loadMotion, 200);
+  if (document.readyState === 'complete') whenIdle();
+  else addEventListener('load', whenIdle, { once: true });
+}
+
+/* ---------- sound, only if asked for ---------- */
+
+const soundToggle = document.querySelector<HTMLButtonElement>('[data-sound]');
+if (soundToggle) {
+  import('./sound').then(({ startSound }) => startSound(soundToggle, () => flight));
 }
 
 /* ---------- numbers that count up when they arrive ---------- */
