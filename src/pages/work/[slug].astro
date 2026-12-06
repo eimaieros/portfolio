@@ -3,6 +3,7 @@ import { Image } from 'astro:assets';
 import Base from '../../layouts/Base.astro';
 import CaseCover from '../../components/CaseCover.astro';
 import BoxofficeFlow from '../../components/BoxofficeFlow.astro';
+import Onsale from '../../components/Onsale.astro';
 import Icon from '../../components/Icon.astro';
 import { cases, nextCase, type Case } from '../../data/work';
 import { site } from '../../data/site';
@@ -84,6 +85,12 @@ const jsonld = [
       </div>
     </div>
 
+    {item.diagram === 'boxoffice' && (
+      <section class="section section--tight" aria-label="Interactive on-sale">
+        <div class="wrap"><Onsale /></div>
+      </section>
+    )}
+
     {item.numbers && (
       <section class="section" aria-label="Results in numbers">
         <div class="wrap">
@@ -116,7 +123,7 @@ const jsonld = [
           </section>
         ))}
         {item.diagram === 'boxoffice' && (
-          <div style="padding-top:2rem"><BoxofficeFlow /></div>
+          <div class="flow-wrap"><BoxofficeFlow /></div>
         )}
       </div>
     </section>
@@ -170,7 +177,7 @@ const jsonld = [
     <div class="wrap">
       <a class="next-case" href={`/work/${next.slug}/`} data-xray="a · next case">
         <span class="label">Next · {next.kind} · {next.year}</span>
-        <span class="next-case__title" style={`view-transition-name: title-${next.slug}`}>{next.title}</span>
+        <span class="next-case__title" data-vt-name={`title-${next.slug}`}>{next.title}</span>
       </a>
     </div>
   </article>

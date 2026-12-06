@@ -1,12 +1,12 @@
 import { FrameBudget } from '../vendor/framebudget/index.js';
 import { createTicker } from './ticker';
-import type { FieldHandle, Tier } from './field';
+import type { TerrainHandle, Tier } from './terrain';
 
 const root = document.documentElement;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
 
-let field: FieldHandle | null = null;
+let field: TerrainHandle | null = null;
 
 const ticker = createTicker();
 const fb = new FrameBudget({
@@ -16,7 +16,42 @@ const fb = new FrameBudget({
     renderHud();
   },
 });
-ticker.onFrame((t) => fb.frame(t));
+// The stress test can borrow the HUD for its own budget; while it does, the
+// page's budget is paused so the deliberate load does not count against it.
+let hudBudget: Pick<FrameBudget, 'report'> = fb;
+let fbPaused = false;
+ticker.onFrame((t) => {
+  if (!fbPaused) fb.frame(t);
+});
+
+/* ---------- page transitions: remember where the click was ---------- */
+
+document.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a[href]');
+  if (!a || a.target === '_blank' || a.hasAttribute('download') || a.origin !== location.origin) return;
+  const href = a.href.split('#')[0];
+  if (href === location.href.split('#')[0]) return;
+  // Names that should only morph when this exact link is the one followed
+  // (the next-case title would otherwise pair up with the work list).
+  a.querySelectorAll<HTMLElement>('[data-vt-name]').forEach((el) => {
+    el.style.viewTransitionName = el.dataset.vtName ?? '';
+  });
+  let { clientX: x, clientY: y } = e;
+  if (e.detail === 0) {
+    // Keyboard: open from the middle of the link instead of the corner.
+    const r = a.getBoundingClientRect();
+    x = r.left + r.width / 2;
+    y = r.top + r.height / 2;
+  }
+  // localStorage, not sessionStorage: the next page is usually prerendered
+  // already, and a prerendered page keeps the session storage it started with.
+  try {
+    localStorage.setItem('vt-from', JSON.stringify({ x: Math.round(x), y: Math.round(y), t: Date.now(), href }));
+  } catch {
+    // Storage can be off; the page then uses the plain transition.
+  }
+});
 
 /* ---------- header ---------- */
 
@@ -55,7 +90,7 @@ const hudFps = hud?.querySelector<HTMLElement>('[data-hud-fps]');
 
 function renderHud() {
   if (!hud) return;
-  const r = fb.report();
+  const r = hudBudget.report();
   const tier = reducedMotion.matches ? 'still' : r.tier;
   hud.dataset.tier = r.tier;
   if (hudTier) hudTier.textContent = tier;
@@ -80,22 +115,100 @@ if (kinetic && finePointer.matches && !reducedMotion.matches) {
   import('./kinetic').then(({ startKinetic }) => startKinetic(kinetic, ticker));
 }
 
+/* ---------- scene: scroll progress drives the terrain ---------- */
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+const smooth = (a: number, b: number, v: number) => {
+  const t = clamp01((v - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+
+const scene = document.querySelector<HTMLElement>('[data-scene]');
+const meterLabel = scene?.querySelector<HTMLElement>('[data-meter-label]');
+let sceneProgress = 0;
+let sceneQueued = false;
+
+function updateScene() {
+  sceneQueued = false;
+  if (!scene) return;
+  const r = scene.getBoundingClientRect();
+  const total = r.height - innerHeight;
+  const s = total > 0 ? clamp01(-r.top / total) : 0;
+  sceneProgress = s;
+  field?.setProgress(s);
+  scene.style.setProperty('--shade', smooth(0.05, 0.18, s).toFixed(3));
+  scene.style.setProperty('--meter', (smooth(0.1, 0.18, s) * (1 - smooth(0.94, 1, s))).toFixed(3));
+  scene.style.setProperty('--load', (smooth(0.38, 0.68, s) * (1 - 0.4 * smooth(0.78, 1, s)) + 0.04).toFixed(3));
+  if (meterLabel) meterLabel.textContent = s < 0.38 ? 'quiet' : s < 0.58 ? 'rising' : s < 0.78 ? 'peak' : 'holding';
+}
+
+if (scene) {
+  addEventListener(
+    'scroll',
+    () => {
+      if (sceneQueued) return;
+      sceneQueued = true;
+      requestAnimationFrame(updateScene);
+    },
+    { passive: true },
+  );
+  addEventListener('resize', updateScene, { passive: true });
+  updateScene();
+}
+
 const fieldHost = document.querySelector<HTMLElement>('[data-field]');
 if (fieldHost && !reducedMotion.matches) {
-  // The live field starts on the first sign of a person: a pointer, a touch,
-  // a key or a scroll. Until then the SVG poster is the hero, which keeps the
+  // The terrain starts on the first sign of a person: a pointer, a touch, a
+  // key or a scroll. Until then the SVG poster is the stage, which keeps the
   // first load free of GPU work.
   const events = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'] as const;
   const begin = () => {
     events.forEach((ev) => removeEventListener(ev, begin));
-    import('./field').then(({ startField }) => {
-      field = startField(fieldHost, ticker, !finePointer.matches);
+    import('./terrain').then(({ startTerrain }) => {
+      field = startTerrain(fieldHost, ticker, !finePointer.matches);
       field?.setTier(fb.report().tier as Tier);
+      field?.setProgress(sceneProgress);
     });
   };
   const arm = () => events.forEach((ev) => addEventListener(ev, begin, { passive: true, once: true }));
   if (document.readyState === 'complete') arm();
   else addEventListener('load', arm, { once: true });
+}
+
+/* ---------- numbers that count up when they arrive ---------- */
+
+const counters = document.querySelectorAll<HTMLElement>('[data-count]');
+if (counters.length && 'IntersectionObserver' in window && !reducedMotion.matches) {
+  const run = (el: HTMLElement) => {
+    const target = Number(el.dataset.count);
+    const decimals = Number(el.dataset.decimals ?? 0);
+    const suffix = el.dataset.suffix ?? '';
+    if (!target) return;
+    const duration = 1400;
+    // Start from the first frame's own timestamp: a rAF timestamp can be a
+    // few ms older than performance.now() taken earlier in the same frame,
+    // and a negative t once printed a negative number for a frame.
+    let start = -1;
+    const step = (now: number) => {
+      if (start < 0) start = now;
+      const t = Math.min(1, Math.max(0, (now - start) / duration));
+      const eased = 1 - Math.pow(2, -10 * t);
+      el.textContent = `${(target * (t === 1 ? 1 : eased)).toFixed(decimals)}${suffix}`;
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  const countIo = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        countIo.unobserve(entry.target);
+        run(entry.target as HTMLElement);
+      }
+    },
+    { threshold: 0.6 },
+  );
+  counters.forEach((el) => countIo.observe(el));
 }
 
 reducedMotion.addEventListener('change', (e) => {
@@ -112,6 +225,38 @@ const preview = document.querySelector<HTMLElement>('[data-work-preview]');
 if (list && preview && finePointer.matches) {
   import('./preview').then(({ startPreview }) => startPreview(list, preview, ticker));
 }
+
+/* ---------- stress test ---------- */
+
+const stress = document.querySelector<HTMLElement>('[data-stress]');
+if (stress && 'IntersectionObserver' in window) {
+  const near = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting) return;
+      near.disconnect();
+      import('./stress').then(({ startStress }) =>
+        startStress(stress, {
+          ticker,
+          hold(budget) {
+            fbPaused = budget !== null;
+            hudBudget = budget ?? fb;
+            // Frames from before the pause are not evidence about after it.
+            if (!budget) fb.clock.reset();
+            if (hud) hud.dataset.source = budget ? 'lab' : 'page';
+            renderHud();
+          },
+        }),
+      );
+    },
+    { rootMargin: '400px 0px' },
+  );
+  near.observe(stress);
+}
+
+/* ---------- on-sale simulator (boxoffice) ---------- */
+
+const onsale = document.querySelector<HTMLElement>('[data-onsale]');
+if (onsale) import('./onsale').then(({ startOnsale }) => startOnsale(onsale));
 
 /* ---------- glaze on case galleries ---------- */
 

@@ -1,0 +1,29 @@
+---
+/* Interactive on-sale for the boxoffice case (src/scripts/onsale.ts). */
+---
+<section class="onsale" data-onsale data-mode="naive" aria-labelledby="onsale-title" data-xray="section · on-sale simulator">
+  <div class="onsale__head">
+    <p class="label">Interactive · try both</p>
+    <h2 class="onsale__title" id="onsale-title">Run an on-sale.</h2>
+    <p class="muted">500 tickets and 2,000 buyers in three seconds. Refused buyers refresh and try again; unpaid holds expire and go back on sale. Choose how the database takes a ticket, then open sales.</p>
+  </div>
+  <div class="onsale__controls">
+    <div class="seg" role="group" aria-label="How a ticket is taken">
+      <button type="button" class="seg__btn" data-mode="naive" aria-pressed="true">Read, then write</button>
+      <button type="button" class="seg__btn" data-mode="safe" aria-pressed="false">One conditional UPDATE</button>
+    </div>
+    <button type="button" class="btn btn--solid" data-onsale-run>Open sales</button>
+  </div>
+  <div class="onsale__board">
+    <canvas class="onsale__canvas" data-onsale-canvas aria-hidden="true"></canvas>
+    <dl class="onsale__stats">
+      <div><dt class="label">Requests</dt><dd data-stat="requests">0</dd></div>
+      <div><dt class="label">Held now</dt><dd data-stat="held">0</dd></div>
+      <div><dt class="label">Sold</dt><dd data-stat="sold">0 / 500</dd></div>
+      <div><dt class="label">Refused</dt><dd data-stat="refused">0</dd></div>
+      <div class="onsale__over"><dt class="label">Oversold</dt><dd data-stat="oversold">0</dd></div>
+    </dl>
+  </div>
+  <p class="onsale__legend label"><span class="key"><span class="sw sw--free"></span>free</span> <span class="key"><span class="sw sw--warn"></span>in a basket</span> <span class="key"><span class="sw sw--sold"></span>sold</span> <span class="key"><span class="sw sw--bad"></span>past capacity</span></p>
+  <p class="onsale__verdict" role="status" aria-live="polite" data-onsale-verdict></p>
+</section>

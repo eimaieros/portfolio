@@ -11,11 +11,13 @@ My portfolio. Astro and TypeScript, built to static files and served by Cloudfla
 
 ## Decisions worth knowing
 
-- The contour field behind the name is a WebGL2 shader, but the first thing anyone sees is an SVG drawn at build time from the same noise function. The shader starts only when someone moves, touches, scrolls or types, and never on a software renderer, so the first load does no GPU work.
-- framebudget measures every frame the page draws, fed from the same `requestAnimationFrame` loop, and drops the field to a smaller canvas, or back to the poster, when frames get slow. The readout in the corner is live.
+- The home page opens on a contour map that tilts into a landscape as you scroll, with the traffic spike rising out of it. The map is an SVG drawn at build time from the same noise function as the WebGL2 terrain, so the first thing anyone sees costs no GPU work. The terrain starts only when someone moves, touches, scrolls or types, and never on a software renderer.
+- framebudget measures every frame the page draws, fed from the same `requestAnimationFrame` loop, and drops the terrain to a coarser mesh, or back to the poster, when frames get slow. The readout in the corner is live.
+- The stress test on the home page runs its own framebudget instance. Its load is real CPU time spent per particle, so dropping a tier genuinely makes the frames fit again, and the rest of the page keeps its tier.
+- The on-sale simulator on the boxoffice page is a discrete-event model in `src/scripts/onsale-sim.ts`, kept apart from the drawing so it can run outside the browser. Run 500 times with its defaults, read-then-write oversold in every run (48 tickets on median) and the conditional update in none.
 - The letters of the name sit in boxes of their resting width, computed from the font, so the width animation reshapes glyphs without shifting the layout.
 - Every script ships as a file and inline scripts are allowed by hash, so the Content-Security-Policy stays at `'self'` plus two hashes. `tools/headers.mjs` computes it from the built HTML, with a separate policy for each demo.
-- Page transitions are native cross-document View Transitions. There is no client-side router.
+- Page transitions are native cross-document View Transitions: the next page opens from the point you clicked, with contour lines on its edge. There is no client-side router.
 - `tools/check.mjs` fails the build when a link or image is broken, a page is missing its title, description or canonical, or an HTML comment reaches the output.
 
 ## Running it

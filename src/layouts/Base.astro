@@ -91,7 +91,28 @@ const speculation = {
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={imageUrl} />
 
-    <script is:inline>document.documentElement.classList.add('js')</script>
+    <script is:inline>
+      document.documentElement.classList.add('js');
+      // The next page opens from the point that was clicked (main.ts records it).
+      addEventListener('pagereveal', function (e) {
+        var o = null;
+        try {
+          o = JSON.parse(localStorage.getItem('vt-from') || 'null');
+          localStorage.removeItem('vt-from');
+        } catch (_) {}
+        if (!e.viewTransition || !o || o.href !== location.href.split('#')[0] || Date.now() - o.t > 5000) return;
+        var d = document.documentElement;
+        var w = innerWidth;
+        var h = innerHeight;
+        d.style.setProperty('--vt-x', o.x + 'px');
+        d.style.setProperty('--vt-y', o.y + 'px');
+        d.style.setProperty('--vt-r', Math.ceil(Math.hypot(Math.max(o.x, w - o.x), Math.max(o.y, h - o.y))) + 'px');
+        d.dataset.vt = 'reveal';
+        e.viewTransition.finished.finally(function () {
+          delete d.dataset.vt;
+        });
+      });
+    </script>
     <script is:inline type="speculationrules" set:html={JSON.stringify(speculation)} />
     <script is:inline type="application/ld+json" set:html={JSON.stringify([person, ...jsonld])} />
   </head>

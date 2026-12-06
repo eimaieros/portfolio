@@ -409,7 +409,8 @@ export const cases: Case[] = [
       {
         heading: 'On this site',
         body: [
-          'This page feeds its own frames into framebudget, from the same loop that draws it. The readout in the corner is live. The contour field behind my name renders fewer pixels at reduced and stops at minimal, and if your system asks for less motion it never starts.',
+          'This page feeds its own frames into framebudget, from the same loop that draws it. The readout in the corner is live. The terrain on the home page draws a coarser mesh at fewer pixels at reduced and falls back to its drawn poster at minimal, and if your system asks for less motion it never starts.',
+          'The home page also has a stress test with its own instance: add load, watch it drop a tier and stay smooth with the load still on, then climb back once it stops.',
         ],
       },
       {

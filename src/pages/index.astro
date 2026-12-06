@@ -1,9 +1,10 @@
 ---
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
-import Hero from '../components/Hero.astro';
+import Scene from '../components/Scene.astro';
 import WorkList from '../components/WorkList.astro';
 import Icon from '../components/Icon.astro';
+import Split from '../components/Split.astro';
 import { site } from '../data/site';
 import { featured, lab, archiveWork, clients } from '../data/work';
 import { intro, capabilities, path, quotes } from '../data/about';
@@ -11,7 +12,7 @@ import { intro, capabilities, path, quotes } from '../data/about';
 const title = `${site.name} — ${site.role}, Lisbon`;
 ---
 <Base title={title}>
-  <Hero />
+  <Scene />
 
   <section class="section" id="work" aria-labelledby="work-title" data-xray="section · work">
     <div class="wrap">
@@ -75,6 +76,42 @@ const title = `${site.name} — ${site.role}, Lisbon`;
             </div>
           </a>
         ))}
+      </div>
+
+      <div class="stress" data-stress data-tier="full" data-xray="div · stress test (framebudget, live)">
+        <div class="stress__copy">
+          <p class="label" data-reveal>Live · framebudget on this page</p>
+          <Split as="h3" class="stress__title" text="Try to break this page." accent={['break']} />
+          <p class="muted" data-reveal>Add load makes every particle expensive to draw: about 28 ms of work per frame at full quality, more than a whole frame’s budget. framebudget sees frames go over budget and drops a tier, so the page runs smooth again with the load still on. Later it tries the higher tier again, fails fast, and waits longer before the next attempt.</p>
+          <div class="stress__controls" data-reveal>
+            <button class="btn btn--solid" type="button" data-stress-toggle aria-pressed="false">Add load</button>
+            <label class="stress__slider label">
+              Cost at full
+              <input type="range" min="10" max="60" step="1" value="28" data-stress-ms />
+              <output data-stress-ms-out>28 ms</output>
+            </label>
+          </div>
+          <p class="stress__note label" data-reveal>A separate framebudget instance runs this, so the rest of the page keeps its own tier.</p>
+        </div>
+        <div class="stress__viz">
+          <div class="stress__stage">
+            <canvas class="stress__dots" data-stress-canvas aria-hidden="true"></canvas>
+            <p class="stress__state label" data-stress-state>Full</p>
+          </div>
+          <div class="stress__readout">
+            <p class="stress__big"><span class="label">Tier</span> <b data-stress-tier aria-live="polite">full</b></p>
+            <p class="stress__big"><span class="label">p95</span> <b data-stress-p95>—</b></p>
+            <figure class="stress__chart">
+              <canvas data-stress-frames aria-hidden="true"></canvas>
+              <figcaption class="label">Last 90 frames <span class="key"><span class="sw sw--ok"></span>on time</span> <span class="key"><span class="sw sw--warn"></span>slow</span> <span class="key"><span class="sw sw--bad"></span>dropped</span></figcaption>
+            </figure>
+            <figure class="stress__chart stress__chart--tiers">
+              <span class="stress__lanes label" aria-hidden="true"><span>full</span><span>reduced</span><span>minimal</span></span>
+              <canvas data-stress-tiers aria-hidden="true"></canvas>
+              <figcaption class="label">Tier, last 30 s <span class="key"><span class="sw sw--load"></span>load on</span></figcaption>
+            </figure>
+          </div>
+        </div>
       </div>
     </div>
   </section>

@@ -1,0 +1,119 @@
+---
+/**
+ * The introduction: the hero, then four short steps that scroll over a
+ * sticky stage. On the stage the contour map tilts into a landscape and the
+ * traffic spike rises (src/scripts/terrain.ts). Without WebGL, or with
+ * reduced motion, the stage keeps the SVG poster and the steps read the same.
+ */
+import { posterPaths } from '../lib/field';
+import { site } from '../data/site';
+import Icon from './Icon.astro';
+import Split from './Split.astro';
+
+const { minor, major } = posterPaths();
+const lines = ['Rodrigo', 'Figueiredo'];
+let i = 0;
+
+// Advance widths of Mona Sans at wdth 125 / wght 800, in em (fontTools,
+// from public/fonts/mona-sans.woff2). Each letter gets a box of its resting
+// width, left-aligned, so the width animation reshapes glyphs without moving
+// them or their neighbours: no layout shift. Regenerate if the font changes.
+const ADVANCE: Record<string, number> = {
+  D: 0.813, E: 0.703, F: 0.664, G: 0.87, I: 0.303, O: 0.865, R: 0.797, U: 0.794,
+};
+
+const numbers = [
+  { value: 1.9, suffix: 'M', decimals: 1, label: 'users' },
+  { value: 18, suffix: 'M', decimals: 0, label: 'events' },
+  { value: 0, suffix: '', decimals: 0, label: 'minutes down' },
+];
+---
+<section class="scene" data-scene aria-labelledby="hero-title" data-xray="section · scene (sticky stage + steps)">
+  <div class="scene__stage" aria-hidden="true">
+    <div class="hero__field" data-field>
+      <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" focusable="false">
+        <path d={minor} fill="none" stroke="rgb(237 235 230 / 0.15)" stroke-width="1.15" vector-effect="non-scaling-stroke" />
+        <path d={major} fill="none" stroke="rgb(237 235 230 / 0.36)" stroke-width="1.25" vector-effect="non-scaling-stroke" />
+      </svg>
+    </div>
+    <div class="scene__shade"></div>
+    <div class="scene__meter">
+      <span class="label">Load</span>
+      <span class="scene__bar"><span></span></span>
+      <span class="label" data-meter-label>quiet</span>
+    </div>
+  </div>
+
+  <div class="scene__steps">
+    <div class="step step--hero">
+      <div class="wrap">
+        <div class="hero__top">
+          <p class="label"><b>{site.role}</b> — {site.location} · {site.relocation.toLowerCase()}</p>
+          <p class="label">Portfolio · 2026 edition</p>
+        </div>
+
+        <h1 class="hero__name kinetic" id="hero-title" aria-label={site.name}>
+          {lines.map((line) => (
+            <span class="hero__line" aria-hidden="true">
+              {[...line].map((ch) => (
+                <span class="ch" style={`--i:${i++};--w:${ADVANCE[ch.toUpperCase()] ?? 0.75}`}>{ch}</span>
+              ))}
+            </span>
+          ))}
+        </h1>
+
+        <div class="hero__bottom">
+          <div class="hero__pitch">
+            <p>{site.tagline}</p>
+            <div class="hero__actions">
+              <a class="btn btn--solid" href="#work" data-dir="down">See the work <Icon name="arrow-down" /></a>
+              <a class="btn" href="#contact">Get in touch <Icon name="arrow-right" /></a>
+            </div>
+          </div>
+          <div class="hero__aside">
+            <p class="label">Rock in Rio Lisboa 2026 · 1.9M users · 0 minutes down</p>
+            <p class="scroll-cue label" aria-hidden="true"><span></span>Scroll and watch it hold</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step" data-step="quiet">
+      <div class="wrap step__inner">
+        <p class="label step__kicker" data-reveal>01 — The quiet</p>
+        <Split as="h2" class="step__title" text="Festival traffic sits flat for weeks." />
+        <p class="step__text" data-reveal>A line-up teaser, a partner page, the odd ticket. The servers are bored, and that is the dangerous part.</p>
+      </div>
+    </div>
+
+    <div class="step" data-step="spike">
+      <div class="wrap step__inner">
+        <p class="label step__kicker" data-reveal>02 — The spike</p>
+        <Split as="h2" class="step__title" text="Then the line-up drops, and everyone arrives at once." accent={['once']} />
+      </div>
+    </div>
+
+    <div class="step" data-step="peak">
+      <div class="wrap step__inner">
+        <p class="label step__kicker" data-reveal>03 — The night</p>
+        <ul class="peak" aria-label="Rock in Rio Lisboa 2026 in numbers">
+          {numbers.map((n, k) => (
+            <li class="peak__item" data-reveal style={`--d:${k}`}>
+              <span class="peak__value" data-count={n.value} data-decimals={n.decimals} data-suffix={n.suffix}>{n.value}{n.suffix}</span>
+              <span class="peak__label label">{n.label}</span>
+            </li>
+          ))}
+        </ul>
+        <p class="step__text" data-reveal>Rock in Rio Lisboa 2026. I ran the platform from February to July. <a class="link" href="/work/rock-in-rio-lisboa/">Read the case <Icon name="arrow-right" class="ico" /></a></p>
+      </div>
+    </div>
+
+    <div class="step" data-step="hold">
+      <div class="wrap step__inner">
+        <p class="label step__kicker" data-reveal>04 — The point</p>
+        <Split as="h2" class="step__title" text="I build web platforms that hold." accent={['hold']} />
+        <p class="step__text" data-reveal>Front end, back end, and the night it all goes live. <a class="link" href="#work">See the work <Icon name="arrow-down" class="ico" /></a></p>
+      </div>
+    </div>
+  </div>
+</section>

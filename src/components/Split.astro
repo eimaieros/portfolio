@@ -1,0 +1,24 @@
+---
+/**
+ * Splits text into words at build time so headings can reveal word by word.
+ * The words exist from the first paint, so nothing shifts; only a transform
+ * animates. The spans are inline, so assistive technology reads one sentence.
+ */
+interface Props {
+  text: string;
+  as?: 'h1' | 'h2' | 'h3' | 'p' | 'span';
+  class?: string;
+  id?: string;
+  accent?: string[];
+}
+const { text, as: Tag = 'h2', class: cls, id, accent = [] } = Astro.props;
+const words = text.split(/\s+/).filter(Boolean);
+const strip = (w: string) => w.replace(/[^\p{L}\p{N}%.]/gu, '').replace(/\.$/, '');
+---
+<Tag class={cls} id={id} data-split data-reveal="split">
+  {words.map((w, i) => (
+    <>
+      <span class="w"><span class={`w__i${accent.includes(strip(w)) ? ' accent' : ''}`} style={`--i:${i}`}>{w}</span></span>{i < words.length - 1 ? ' ' : ''}
+    </>
+  ))}
+</Tag>
