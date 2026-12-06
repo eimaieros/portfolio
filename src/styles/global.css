@@ -1994,6 +1994,7 @@ ol {
 
 @media print {
   :root {
+    color-scheme: light;
     --bg: #fff;
     --bg-2: #fff;
     --bg-3: #fff;
@@ -2012,8 +2013,12 @@ ol {
   .no-print {
     display: none !important;
   }
+  html,
   body {
-    font-size: 10.5pt;
+    background: #fff !important;
+  }
+  body {
+    font-size: 9.5pt;
   }
   a {
     text-decoration: none;

@@ -64,7 +64,7 @@ const education = [
   { name: 'CS50’s Introduction to AI with Python', org: 'Harvard University · edX', when: '2025' },
 ];
 ---
-<Base title={`CV — ${site.name}`} description={`Curriculum vitae of ${site.name}, ${site.role.toLowerCase()} in ${site.location}. ${site.availability}.`}>
+<Base hud={false} title={`CV — ${site.name}`} description={`Curriculum vitae of ${site.name}, ${site.role.toLowerCase()} in ${site.location}. ${site.availability}.`}>
   <div class="cv wrap">
     <header class="cv__head">
       <div>
@@ -290,9 +290,11 @@ const education = [
       max-width: none;
     }
     .cv__block {
-      padding-block: 0.9rem;
-      grid-template-columns: 9rem minmax(0, 1fr);
-      break-inside: avoid-page;
+      padding-block: 0.7rem;
+      grid-template-columns: 8rem minmax(0, 1fr);
+    }
+    .cv__head {
+      padding-bottom: 0.9rem;
     }
     .cv__item {
       break-inside: avoid;
@@ -302,10 +304,14 @@ const education = [
     }
     .cv__lead,
     .cv__role {
-      font-size: 11pt;
+      font-size: 10.5pt;
     }
     .cv__list {
-      gap: 0.8rem;
+      gap: 0.6rem;
+    }
+    .cv__points {
+      gap: 0.15rem;
+      margin-top: 0.3rem;
     }
   }
 </style>

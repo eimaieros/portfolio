@@ -13,6 +13,7 @@ interface Props {
   noindex?: boolean;
   jsonld?: Record<string, unknown>[];
   bare?: boolean;
+  hud?: boolean;
 }
 
 const {
@@ -23,6 +24,7 @@ const {
   noindex = false,
   jsonld = [],
   bare = false,
+  hud = true,
 } = Astro.props;
 
 const canonical = new URL(Astro.url.pathname, site.url).href;
@@ -100,7 +102,7 @@ const speculation = {
       <slot />
     </main>
     {!bare && <Footer />}
-    <Hud />
+    {hud && <Hud />}
     <div class="xray-grid" aria-hidden="true">
       <div class="wrap"><div class="grid">{Array.from({ length: 12 }, () => <span />)}</div></div>
     </div>
