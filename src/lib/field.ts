@@ -188,15 +188,36 @@ function toPath(lines: Pt[][]): string {
  * The poster: contour lines at t = 0, in a 1600 × 1000 viewBox, split into
  * minor and major lines so they can be styled apart.
  */
-export function posterPaths(): { minor: string; major: string } {
+export interface PosterOptions {
+  /** Top-left of the sampled box, in field units. */
+  ox?: number;
+  oy?: number;
+  /** A summit raised into the field, as on the home page: x, y, height. */
+  peak?: [number, number, number];
+  /** Grid step in viewBox units; larger is coarser and lighter. */
+  step?: number;
+}
+
+/** The four featured cases, as summits on the home page terrain (x, z). */
+export const PEAKS: [number, number][] = [
+  [2.45, 1.05],
+  [2.98, 1.5],
+  [3.52, 1.0],
+  [4.05, 1.45],
+];
+
+export function posterPaths({ ox = 0, oy = 0, peak, step = 6 }: PosterOptions = {}): { minor: string; major: string } {
   const unit = 1000;
-  const step = 6;
   const cols = Math.ceil((BOX.w * unit) / step);
   const rows = Math.ceil((BOX.h * unit) / step);
   const grid = new Float64Array((cols + 1) * (rows + 1));
   for (let j = 0; j <= rows; j++) {
     for (let i = 0; i <= cols; i++) {
-      grid[j * (cols + 1) + i] = height((i * step) / unit, (j * step) / unit) * LEVELS;
+      const x = ox + (i * step) / unit;
+      const y = oy + (j * step) / unit;
+      let v = height(x, y);
+      if (peak) v += peak[2] * Math.exp(-((x - peak[0]) ** 2 + (y - peak[1]) ** 2) * 22);
+      grid[j * (cols + 1) + i] = v * LEVELS;
     }
   }
   const minor: Pt[][] = [];

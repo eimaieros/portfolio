@@ -4,6 +4,7 @@ import Base from '../../layouts/Base.astro';
 import CaseCover from '../../components/CaseCover.astro';
 import BoxofficeFlow from '../../components/BoxofficeFlow.astro';
 import Onsale from '../../components/Onsale.astro';
+import { posterPaths, PEAKS } from '../../lib/field';
 import Icon from '../../components/Icon.astro';
 import { cases, nextCase, type Case } from '../../data/work';
 import { site } from '../../data/site';
@@ -20,6 +21,17 @@ const next = nextCase(item.slug);
 const pad = (n: number) => String(n).padStart(2, '0');
 const phones = item.shots?.some((s) => s.phone);
 const index = cases.findIndex((c) => c.slug === item.slug) + 1;
+
+// The ground around this case's summit on the home page terrain, drawn at
+// build time: the case page opens where the work section left its peak.
+const featuredIndex = cases.filter((c) => c.featured).findIndex((c) => c.slug === item.slug);
+const summit: [number, number] = featuredIndex >= 0 ? PEAKS[featuredIndex] : [0.8 + index * 0.9, 2.6];
+const map = posterPaths({
+  ox: summit[0] - 1.22,
+  oy: summit[1] - 0.46,
+  peak: [summit[0], summit[1], 0.3],
+  step: 9,
+});
 
 const jsonld = [
   {
@@ -53,6 +65,12 @@ const jsonld = [
 >
   <article>
     <div class="case-progress" aria-hidden="true"></div>
+    <div class="case-map" aria-hidden="true">
+      <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" focusable="false">
+        <path d={map.minor} fill="none" stroke="rgb(237 235 230 / 0.17)" stroke-width="1.1" vector-effect="non-scaling-stroke" />
+        <path d={map.major} fill="none" stroke="rgb(255 91 46 / 0.55)" stroke-width="1.2" vector-effect="non-scaling-stroke" />
+      </svg>
+    </div>
     <header class="case-hero wrap" data-xray="header · case">
       <nav class="case-hero__crumb label" aria-label="Breadcrumb">
         <a href="/#work"><Icon name="arrow-left" class="ico" /> Work</a>

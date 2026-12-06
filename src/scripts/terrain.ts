@@ -10,7 +10,7 @@
  * contours of the surface you see. Hash, fbm and levels match src/lib/field.ts.
  */
 import type { Ticker } from './ticker';
-import { LEVELS, MAJOR_EVERY, height as groundHeight } from '../lib/field';
+import { LEVELS, MAJOR_EVERY, PEAKS, height as groundHeight } from '../lib/field';
 
 /** The ground the camera can travel over (field units). */
 const X0 = -1.2;
@@ -18,13 +18,9 @@ const X1 = 4.8;
 const Z0 = -1.2;
 const Z1 = 3.6;
 /** The four cases, as peaks the camera flies past in the work section. */
-// Spaced so each summit sits right of centre while its case is on screen.
-export const PEAKS: [number, number][] = [
-  [2.45, 1.05],
-  [2.98, 1.5],
-  [3.52, 1.0],
-  [4.05, 1.45],
-];
+// The case peaks (shared with the case pages, which draw the ground around
+// their own summit). Spaced so each sits right of centre while its case is on screen.
+export { PEAKS };
 
 const NOISE = `
 uvec2 pcg(uvec2 v) {
