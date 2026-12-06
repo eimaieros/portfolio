@@ -68,9 +68,11 @@ uniform float uLift;
 ${NOISE}
 out vec2 vQ;
 out float vDepth;
+out float vLevel;
 void main() {
   float l = level(aXZ);
   vQ = aXZ;
+  vLevel = l;
   gl_Position = uViewProj * vec4(aXZ.x, (l - 0.38) * uLift, aXZ.y, 1.0);
   vDepth = gl_Position.w;
 }`;
@@ -85,9 +87,15 @@ uniform float uBoost;
 ${NOISE}
 in vec2 vQ;
 in float vDepth;
+in float vLevel;
 out vec4 outColor;
 void main() {
+#ifdef LITE
+  // The level from the vertices, interpolated: no noise per pixel.
+  float v = vLevel * ${LEVELS.toFixed(1)};
+#else
   float v = level(vQ) * ${LEVELS.toFixed(1)};
+#endif
   float fw = fwidth(v);
   float dist = abs(fract(v - 0.5) - 0.5) / max(fw, 1e-5);
   float line = (1.0 - smoothstep(uLine - 0.6, uLine + 0.6, dist)) * (1.0 - smoothstep(0.35, 0.9, fw));
@@ -207,6 +215,10 @@ function viewProj(c: Camera, aspect: number): Float32Array {
   return out;
 }
 
+/** The #version line has to stay first, so defines go right after it. */
+const withDefine = (src: string, define: string | null) =>
+  define ? src.replace('#version 300 es\n', `#version 300 es\n#define ${define}\n`) : src;
+
 function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLShader | null {
   const sh = gl.createShader(type);
   if (!sh) return null;
@@ -220,15 +232,13 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLSh
 }
 
 /** A grid over the poster box, with margin so the edges stay out of frame. */
-function grid(step: number): { verts: Float32Array; idx: Uint16Array } {
+function grid(step: number): { verts: Float32Array; idx: Uint16Array | Uint32Array } {
   const x0 = -0.6;
   const x1 = 2.2;
   const z0 = -0.9;
   const z1 = 2.4;
   const nx = Math.round((x1 - x0) / step) + 1;
   const nz = Math.round((z1 - z0) / step) + 1;
-  // 16-bit indices address 65 536 vertices; coarsen rather than overflow.
-  if (nx * nz > 65535) return grid(step * 1.05);
   const verts = new Float32Array(nx * nz * 2);
   for (let j = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++) {
@@ -237,9 +247,12 @@ function grid(step: number): { verts: Float32Array; idx: Uint16Array } {
       verts[k + 1] = z0 + (j * (z1 - z0)) / (nz - 1);
     }
   }
-  const idx = new Uint16Array((nx - 1) * (nz - 1) * 6);
+  const count = (nx - 1) * (nz - 1) * 6;
+  const idx = nx * nz > 65535 ? new Uint32Array(count) : new Uint16Array(count);
   let n = 0;
-  for (let j = 0; j < nz - 1; j++) {
+  // The camera sits on the +z side, so rows are emitted near to far: the
+  // depth test then rejects what the peak hides instead of shading it twice.
+  for (let j = nz - 2; j >= 0; j--) {
     for (let i = 0; i < nx - 1; i++) {
       const a = j * nx + i;
       const b = a + 1;
@@ -284,50 +297,60 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
   }
   if (SOFTWARE.test(renderer)) return null;
 
-  const vs = compile(gl, gl.VERTEX_SHADER, VERT);
-  const fs = compile(gl, gl.FRAGMENT_SHADER, FRAG);
-  if (!vs || !fs) return null;
-  const prog = gl.createProgram();
-  if (!prog) return null;
-  gl.attachShader(prog, vs);
-  gl.attachShader(prog, fs);
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
-  gl.useProgram(prog);
+  // Two programs from one source. Full evaluates the noise for every pixel,
+  // so the lines stay exact however close the camera gets; lite takes the
+  // level from the vertices and costs a fraction of that, for reduced.
+  const build = (define: string | null) => {
+    const vs = compile(gl, gl.VERTEX_SHADER, VERT);
+    const fs = compile(gl, gl.FRAGMENT_SHADER, withDefine(FRAG, define));
+    const prog = gl.createProgram();
+    if (!vs || !fs || !prog) return null;
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.bindAttribLocation(prog, 0, 'aXZ');
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+    const u = (name: string) => gl.getUniformLocation(prog, name);
+    const loc = {
+      viewProj: u('uViewProj'),
+      lift: u('uLift'),
+      time: u('uTime'),
+      spike: u('uSpike'),
+      pointer: u('uPointer'),
+      press: u('uPress'),
+      line: u('uLine'),
+      fog: u('uFog'),
+      glow: u('uGlow'),
+      boost: u('uBoost'),
+    };
+    gl.useProgram(prog);
+    gl.uniform2f(u('uSpikeAt'), SPIKE[0], SPIKE[1]);
+    return { prog, loc };
+  };
+  const full = build(null);
+  const lite = build('LITE');
+  if (!full || !lite) return null;
 
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   let indexCount = 0;
+  let indexType: number = gl.UNSIGNED_SHORT;
   const vbo = gl.createBuffer();
   const ibo = gl.createBuffer();
-  const loc = gl.getAttribLocation(prog, 'aXZ');
   const upload = (step: number) => {
     const { verts, idx } = grid(step);
+    indexType = idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
     gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
     indexCount = idx.length;
   };
 
-  const u = (name: string) => gl.getUniformLocation(prog, name);
-  const uViewProj = u('uViewProj');
-  const uLift = u('uLift');
-  const uTime = u('uTime');
-  const uSpike = u('uSpike');
-  const uSpikeAt = u('uSpikeAt');
-  const uPointer = u('uPointer');
-  const uPress = u('uPress');
-  const uLine = u('uLine');
-  const uFog = u('uFog');
-  const uGlow = u('uGlow');
-  const uBoost = u('uBoost');
-
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(0.043, 0.043, 0.047, 1);
-  gl.uniform2f(uSpikeAt, SPIKE[0], SPIKE[1]);
   host.append(canvas);
 
   let tier: Tier = 'full';
@@ -339,7 +362,7 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
   let firstFrame = true;
   let time = 0;
   let activeUntil = 0;
-  let parity = 0;
+  let lastDraw = -1e9;
   let progress = 0;
   let shown = 0;
   let cam = cameraAt(0, 1.6);
@@ -355,7 +378,9 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     canvas.width = width;
     canvas.height = height;
     gl.viewport(0, 0, width, height);
-    const step = tier === 'full' ? 0.012 : 0.02;
+    // Lite interpolates the level between vertices, so it gets the finer mesh:
+    // vertices are cheap, and flat ground needs them to keep its curves.
+    const step = tier === 'full' ? 0.012 : 0.008;
     if (step !== meshStep) {
       meshStep = step;
       upload(step);
@@ -414,25 +439,30 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     const moving = shown !== before || Math.abs(pointer.press - pointer.target) > 0.002;
     if (!idle) time += dt * 0.55;
 
-    // With nothing moving it but its own drift, half the frame rate is plenty.
-    parity ^= 1;
-    if (!moving && pointer.target === 0 && parity === 1 && !firstFrame) return !idle;
+    // Paced by time, not by the display: about 60 draws a second while
+    // something moves and 30 when only the drift does, so a 120 or 240 Hz
+    // screen does not draw the same landscape two or four times as often.
+    const calm = !moving && pointer.target === 0 && !firstFrame;
+    if (now - lastDraw < (calm ? 28 : 13)) return !idle || moving;
+    lastDraw = now;
 
     const aspect = width / height;
     cam = cameraAt(shown, aspect);
     if (pointer.target) aim();
-    gl.uniformMatrix4fv(uViewProj, false, viewProj(cam, aspect));
-    gl.uniform1f(uLift, cam.lift);
-    gl.uniform1f(uSpike, cam.spike);
-    gl.uniform1f(uGlow, cam.glow);
-    gl.uniform1f(uBoost, cam.tilt);
-    gl.uniform1f(uTime, time);
-    gl.uniform2f(uPointer, pointer.x, pointer.y);
-    gl.uniform1f(uPress, pointer.press);
-    gl.uniform1f(uLine, 0.62 * scale);
-    gl.uniform2f(uFog, cam.dist * 1.6, cam.dist * 3.2);
+    const { prog, loc } = tier === 'full' ? full : lite;
+    gl.useProgram(prog);
+    gl.uniformMatrix4fv(loc.viewProj, false, viewProj(cam, aspect));
+    gl.uniform1f(loc.lift, cam.lift);
+    gl.uniform1f(loc.spike, cam.spike);
+    gl.uniform1f(loc.glow, cam.glow);
+    gl.uniform1f(loc.boost, cam.tilt);
+    gl.uniform1f(loc.time, time);
+    gl.uniform2f(loc.pointer, pointer.x, pointer.y);
+    gl.uniform1f(loc.press, pointer.press);
+    gl.uniform1f(loc.line, 0.62 * scale);
+    gl.uniform2f(loc.fog, cam.dist * 1.6, cam.dist * 3.2);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0);
+    gl.drawElements(gl.TRIANGLES, indexCount, indexType, 0);
 
     if (firstFrame) {
       firstFrame = false;
