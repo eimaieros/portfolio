@@ -4,9 +4,10 @@ import { nav, site } from '../data/site';
 ---
 <header class="site-header" data-scrolled="false">
   <div class="wrap site-header__inner">
-    <a class="brand" href="/" aria-label={`${site.name}, home`}>
+    <a class="brand" href="/">
       <Logo />
-      <span class="brand__name" aria-hidden="true">{site.name}<span>{site.role}</span></span>
+      <span class="brand__name">{site.name} <span>{site.role}</span></span>
+      <span class="sr-only">, home</span>
     </a>
     <nav class="nav" aria-label="Main">
       {nav.map((item) => <a href={item.href}>{item.label}</a>)}

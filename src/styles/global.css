@@ -197,8 +197,6 @@ ol {
   font-family: var(--mono);
   font-size: var(--step--1);
   font-weight: 450;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
   color: var(--fg-3);
   line-height: 1.4;
 }
@@ -281,8 +279,6 @@ ol {
   background: var(--btn-bg);
   color: var(--btn-fg);
   font: 500 var(--step--1) / 1 var(--mono);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
   text-decoration: none;
   cursor: pointer;
   overflow: hidden;
@@ -403,8 +399,6 @@ ol {
 
 .nav a {
   font: 450 var(--step--1) / 1 var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
   text-decoration: none;
   color: var(--fg-2);
   padding-block: 0.6rem;
@@ -424,8 +418,6 @@ ol {
   border: 1px solid var(--line);
   border-radius: 999px;
   font: 450 var(--step--2) / 1 var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   color: var(--fg-2);
   white-space: nowrap;
 }
@@ -460,8 +452,6 @@ ol {
   border-radius: 999px;
   background: none;
   font: 450 var(--step--2) / 1 var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   color: var(--fg-2);
   cursor: pointer;
 }
@@ -487,7 +477,15 @@ ol {
 }
 
 @media (max-width: 760px) {
-  .brand__name,
+  /* Hidden from view but not from screen readers: it names the home link. */
+  .brand__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
   .xray-toggle {
     display: none;
   }
@@ -1203,14 +1201,13 @@ ol {
 }
 
 .path__item[data-kind='study'] .path__title::after {
-  content: 'study';
+  content: 'Study';
   margin-left: 0.6rem;
   vertical-align: 0.25em;
   padding: 0.2rem 0.45rem;
   border: 1px solid var(--line);
   border-radius: 999px;
   font: 450 var(--step--2) / 1 var(--mono);
-  text-transform: uppercase;
   color: var(--fg-3);
 }
 
@@ -1279,8 +1276,6 @@ ol {
 .quote summary {
   cursor: pointer;
   font-family: var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
 }
 
 .quote details p {
@@ -1476,8 +1471,16 @@ ol {
   grid-column: span 4;
   display: grid;
   align-content: start;
+  justify-items: start;
   gap: 0.4rem;
   color: var(--fg-3);
+}
+
+/* Links stacked in a column get a 24px+ target (WCAG 2.5.8). */
+.site-footer__col > a {
+  min-width: 1.5rem;
+  margin-block: -0.2rem;
+  padding-block: 0.2rem;
 }
 
 .site-footer__col p {
@@ -1520,6 +1523,9 @@ ol {
 }
 
 .case-hero__crumb a {
+  display: inline-block;
+  margin-block: -0.3rem;
+  padding-block: 0.3rem;
   text-decoration: none;
 }
 
@@ -1860,28 +1866,19 @@ ol {
 
 /* ---------- reveal ---------- */
 
-.js [data-reveal] {
+/* Entrances belong to the introduction only, where they pace the story.
+   Everywhere else the content is simply there: motion on every section
+   reads as decoration, and the page transition already marks the arrival. */
+.js .scene [data-reveal] {
   opacity: 0;
   transform: translateY(1.6rem);
   transition: opacity 0.9s var(--ease-out), transform 1.1s var(--ease-out);
   transition-delay: calc(var(--d, 0) * 80ms);
 }
 
-.js [data-reveal].is-in {
+.js .scene [data-reveal].is-in {
   opacity: 1;
   transform: none;
-}
-
-.js [data-reveal='clip'] {
-  opacity: 1;
-  transform: none;
-  clip-path: inset(0 0 100% 0);
-  transition: clip-path 1.2s var(--ease-out);
-  transition-delay: calc(var(--d, 0) * 80ms);
-}
-
-.js [data-reveal='clip'].is-in {
-  clip-path: inset(0 0 0 0);
 }
 
 /* ---------- x-ray mode ---------- */
@@ -2057,8 +2054,7 @@ html[data-vt='reveal']::after {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .js [data-reveal],
-  .js [data-reveal='clip'] {
+  .js .scene [data-reveal] {
     opacity: 1;
     transform: none;
     clip-path: none;
@@ -2161,11 +2157,27 @@ main:focus {
   position: absolute;
   z-index: 2;
   left: var(--gutter);
-  bottom: 1.25rem;
+  bottom: 1rem;
   display: flex;
   align-items: center;
   gap: 0.8rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  /* The same glass as the HUD on the other side, so the labels stay legible
+     whatever the terrain draws behind them. */
+  background: rgb(11 11 12 / 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   opacity: var(--meter, 0);
+}
+
+/* Text that sits on the terrain gets a soft halo of the background colour,
+   so a contour line passing behind a small label cannot eat its contrast. */
+.scene__steps .label,
+.scene__steps .step__text,
+.scene__steps .hero__pitch p {
+  text-shadow: 0 0 0.9em var(--bg), 0 0 0.3em var(--bg), 0 0 0.1em var(--bg);
 }
 
 .scene__bar {
@@ -2331,23 +2343,23 @@ main:focus {
   display: inline-block;
 }
 
-.js [data-reveal='split'] {
+.js .scene [data-reveal='split'] {
   opacity: 1;
   transform: none;
 }
 
-.js [data-reveal='split'] .w__i {
+.js .scene [data-reveal='split'] .w__i {
   transform: translateY(112%);
   transition: transform 1s var(--ease-out);
   transition-delay: calc(var(--i) * 45ms);
 }
 
-.js [data-reveal='split'].is-in .w__i {
+.js .scene [data-reveal='split'].is-in .w__i {
   transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .js [data-reveal='split'] .w__i {
+  .js .scene [data-reveal='split'] .w__i {
     transform: none;
   }
   .scroll-cue span::after {
@@ -2403,6 +2415,7 @@ main:focus {
 
 .stress__slider input {
   width: 8rem;
+  height: 1.75rem;
   accent-color: var(--accent);
 }
 
@@ -2620,8 +2633,6 @@ main:focus {
   text-align: center;
   background: none;
   font: 450 var(--step--2) / 1.1 var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
   color: var(--fg-2);
   cursor: pointer;
 }
@@ -2707,4 +2718,20 @@ main:focus {
   .onsale__board {
     min-height: 0;
   }
+}
+
+.cv__item h3 a {
+  display: inline-block;
+  padding-block: 0.1rem;
+}
+
+.step__kicker {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+}
+
+.step__num {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
 }

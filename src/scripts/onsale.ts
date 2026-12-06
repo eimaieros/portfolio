@@ -72,7 +72,9 @@ export function startOnsale(root: HTMLElement): void {
     const over = Math.max(0, taken - CAP);
     const shownOver = Math.min(over, OVER_ROWS * COLS);
 
+    const round = typeof ctx.roundRect === 'function';
     const box = (x: number, y: number) => {
+      if (!round) return ctx.fillRect(x, y, cell, cell); // Safari < 16, Firefox < 112
       ctx.beginPath();
       ctx.roundRect(x, y, cell, cell, radius);
       ctx.fill();
@@ -106,8 +108,8 @@ export function startOnsale(root: HTMLElement): void {
       ctx.textAlign = 'left';
       ctx.fillText(text, bx + pad, lineY + 0.5 * dpr);
     };
-    tag(`CAPACITY ${CAP}`, ox + gridW, 'right', 'rgba(237,235,230,0.6)');
-    if (over > 0) tag(`${fmt.format(over)} PAST IT`, ox, 'left', '#ff5b2e');
+    tag(`Capacity ${CAP}`, ox + gridW, 'right', 'rgba(237,235,230,0.6)');
+    if (over > 0) tag(`${fmt.format(over)} past capacity`, ox, 'left', '#ff5b2e');
 
     // Past capacity: sold first, then held, in red.
     const overSold = Math.min(Math.max(0, sold - CAP), shownOver);

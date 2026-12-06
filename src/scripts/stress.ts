@@ -110,7 +110,7 @@ export function startStress(root: HTMLElement, host: StressHost): void {
     root.dataset.tier = tier;
   }
 
-  const drawField = (tier: Tier, still = false) => {
+  const drawField = (tier: Tier, still = false, dt = 1 / 60) => {
     const { w, h } = size;
     const count = Math.round(PARTICLES * SHARE[tier]);
     if (tier === 'minimal' || reduced.matches) {
@@ -124,8 +124,12 @@ export function startStress(root: HTMLElement, host: StressHost): void {
       return;
     }
     root.dataset.frozen = 'false';
-    // Full keeps trails by fading the last frame; reduced clears it.
-    ctx.fillStyle = tier === 'full' ? 'rgba(17,17,19,0.16)' : '#111113';
+    // Full keeps trails by fading the last frame; reduced clears it. The fade
+    // and the step scale with the frame time, so trails last as long and the
+    // field moves as fast on a 60 Hz screen as on a 240 Hz one.
+    const k = Math.min(dt, 0.05) * 60;
+    const fade = 1 - Math.pow(1 - 0.16, k);
+    ctx.fillStyle = tier === 'full' ? `rgba(17,17,19,${fade.toFixed(3)})` : '#111113';
     ctx.fillRect(0, 0, w, h);
     const len = (tier === 'full' ? 7 : 4) * dpr;
     ctx.lineWidth = 1.2 * dpr;
@@ -141,8 +145,8 @@ export function startStress(root: HTMLElement, host: StressHost): void {
         const dx = Math.cos(a);
         const dy = Math.sin(a);
         if (!still) {
-          px[i] = x + dx * 0.0011;
-          py[i] = y + dy * 0.0011;
+          px[i] = x + dx * 0.0011 * k;
+          py[i] = y + dy * 0.0011 * k;
           if (px[i] < 0 || px[i] > 1 || py[i] < 0 || py[i] > 1) seed(i);
         }
         const sx = px[i] * w;
@@ -217,7 +221,6 @@ export function startStress(root: HTMLElement, host: StressHost): void {
   const setActive = (on: boolean) => {
     active = on;
     stopAt = on ? performance.now() + AUTO_STOP_MS : 0;
-    toggle.setAttribute('aria-pressed', String(on));
     toggle.textContent = on ? 'Stop the load' : 'Add load';
     root.dataset.loading = String(on);
     if (on && !holding) {
@@ -233,7 +236,7 @@ export function startStress(root: HTMLElement, host: StressHost): void {
     host.hold(null);
   };
 
-  const sub = host.ticker.add((_dt, t) => {
+  const sub = host.ticker.add((dt, t) => {
     if (!visible && !active) {
       lastT = 0;
       return false;
@@ -250,8 +253,8 @@ export function startStress(root: HTMLElement, host: StressHost): void {
     }
     lastT = t;
     const tier = lab.tier as Tier;
-    time += 1 / 60;
-    drawField(tier);
+    time += dt;
+    drawField(tier, false, dt);
 
     // The load: work proportional to what this tier draws.
     if (active) {

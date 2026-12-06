@@ -35,7 +35,6 @@ const title = `${site.name} — ${site.role}, Lisbon`;
     <div class="wrap">
       <div class="section-head">
         <h2 class="section-title" id="caps-title" data-reveal>What I do</h2>
-        <p class="label" data-reveal>Front to back, and the night it all goes live</p>
       </div>
       <div class="caps">
         {capabilities.map((c, n) => (
@@ -67,7 +66,7 @@ const title = `${site.name} — ${site.role}, Lisbon`;
               )}
             </div>
             <div class="lab-card__body">
-              <p class="label">{c.kind} · {c.year}</p>
+              <p class="label">{c.kind}, {c.year}</p>
               <h3 class="lab-card__title">{c.title}</h3>
               <p class="muted">{c.summary}</p>
               <div class="lab-card__live">
@@ -80,11 +79,10 @@ const title = `${site.name} — ${site.role}, Lisbon`;
 
       <div class="stress" data-stress data-tier="full" data-xray="div · stress test (framebudget, live)">
         <div class="stress__copy">
-          <p class="label" data-reveal>Live · framebudget on this page</p>
-          <Split as="h3" class="stress__title" text="Try to break this page." accent={['break']} />
+          <Split as="h3" class="stress__title" text="Try to break this page." />
           <p class="muted" data-reveal>Add load makes every particle expensive to draw: about 28 ms of work per frame at full quality, more than a whole frame’s budget. framebudget sees frames go over budget and drops a tier, so the page runs smooth again with the load still on. Later it tries the higher tier again, fails fast, and waits longer before the next attempt.</p>
           <div class="stress__controls" data-reveal>
-            <button class="btn btn--solid" type="button" data-stress-toggle aria-pressed="false">Add load</button>
+            <button class="btn btn--solid" type="button" data-stress-toggle>Add load</button>
             <label class="stress__slider label">
               Cost at full
               <input type="range" min="10" max="60" step="1" value="28" data-stress-ms />
@@ -120,7 +118,6 @@ const title = `${site.name} — ${site.role}, Lisbon`;
     <div class="wrap">
       <div class="section-head">
         <h2 class="section-title" id="about-title" data-reveal>About</h2>
-        <p class="label" data-reveal>Since 2020</p>
       </div>
       <div class="about-grid">
         <div class="about-grid__lead">
@@ -132,7 +129,7 @@ const title = `${site.name} — ${site.role}, Lisbon`;
         <dl class="about-grid__facts" data-reveal>
           <div class="fact"><dt class="label">Based in</dt><dd>{site.location}</dd></div>
           <div class="fact"><dt class="label">Availability</dt><dd>{site.availability}</dd></div>
-          <div class="fact"><dt class="label">Work</dt><dd>{site.workModes} · {site.relocation.toLowerCase()}</dd></div>
+          <div class="fact"><dt class="label">Work</dt><dd>{site.workModes}; {site.relocation.toLowerCase()}</dd></div>
           <div class="fact"><dt class="label">Languages</dt><dd>{site.languages.map((l) => `${l.name} (${l.level.replace(/ \(.*\)/, '').toLowerCase()})`).join(', ')}</dd></div>
         </dl>
       </div>
@@ -188,11 +185,11 @@ const title = `${site.name} — ${site.role}, Lisbon`;
 
   <section class="section contact" id="contact" aria-labelledby="contact-title" data-xray="section · contact">
     <div class="wrap">
-      <p class="label" data-reveal>Contact · Lisbon <span data-clock>--:--</span></p>
-      <h2 class="contact__title" id="contact-title" data-reveal style="margin-top:1.5rem">Let’s build something that <em>holds.</em></h2>
+      <p class="label" data-reveal>It is <span data-clock>--:--</span> in Lisbon</p>
+      <h2 class="contact__title" id="contact-title" data-reveal style="margin-top:1.5rem">Let’s build something that holds.</h2>
       <div class="contact__grid">
         <div class="contact__mail" data-reveal>
-          <p class="label" style="margin-bottom:1rem">Fullstack or front-end roles · {site.workModes}</p>
+          <p class="label" style="margin-bottom:1rem">Fullstack or front-end roles: {site.workModes.toLowerCase()}</p>
           <button class="mail" type="button" data-copy={site.email} aria-describedby="copy-note">
             <span class="mail__icon" aria-hidden="true"><Icon name="copy" /></span>
             <span>{site.email}</span>

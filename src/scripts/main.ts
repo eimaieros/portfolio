@@ -103,7 +103,7 @@ function renderHud() {
   if (hudFps) hudFps.textContent = `${Math.round(r.fps)} fps`;
 }
 if (hud) {
-  hud.hidden = false;
+  hud.closest<HTMLElement>('[data-hud-wrap]')?.removeAttribute('hidden');
   renderHud();
   setInterval(() => !document.hidden && renderHud(), 500);
 }
@@ -257,6 +257,34 @@ if (stress && 'IntersectionObserver' in window) {
 
 const onsale = document.querySelector<HTMLElement>('[data-onsale]');
 if (onsale) import('./onsale').then(({ startOnsale }) => startOnsale(onsale));
+
+/* ---------- sideways scrollers can be reached by keyboard ---------- */
+
+// Code samples and the flow diagram scroll sideways on a phone. A scroller
+// that cannot take focus cannot be scrolled from a keyboard, so the ones
+// that actually overflow become focusable, and stop being when they fit.
+const scrollers = document.querySelectorAll<HTMLElement>('pre, .flow');
+if (scrollers.length && 'ResizeObserver' in window) {
+  const mark = () =>
+    scrollers.forEach((el) => {
+      const scrolls = el.scrollWidth > el.clientWidth + 1;
+      const isPre = el.tagName === 'PRE';
+      if (scrolls) {
+        el.tabIndex = 0;
+        if (isPre) {
+          el.setAttribute('role', 'group');
+          el.setAttribute('aria-label', 'Code sample, scrolls sideways');
+        }
+      } else if (el.hasAttribute('tabindex')) {
+        el.removeAttribute('tabindex');
+        if (isPre) {
+          el.removeAttribute('role');
+          el.removeAttribute('aria-label');
+        }
+      }
+    });
+  new ResizeObserver(mark).observe(document.documentElement);
+}
 
 /* ---------- glaze on case galleries ---------- */
 

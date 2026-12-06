@@ -7,7 +7,7 @@ export const site = {
   timezone: 'Europe/Lisbon',
   relocation: 'Open to relocation',
   availability: 'Available immediately',
-  workModes: 'Remote · Hybrid · On-site',
+  workModes: 'Remote, hybrid or on-site',
   languages: [
     { name: 'Portuguese', level: 'Native' },
     { name: 'English', level: 'Fluent (C1/C2)' },
