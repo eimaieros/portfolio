@@ -1,5 +1,26 @@
 {
+  "name": "rodrigofigueiredo.dev",
+  "private": true,
+  "type": "module",
+  "version": "2.0.0",
+  "description": "Portfolio of Rodrigo Figueiredo, fullstack developer.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "release": "sh tools/build.sh"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
-    "jsdom": "^30.0.1"
+    "@astrojs/sitemap": "^3.6.0",
+    "astro": "5.18.2",
+    "sharp": "^0.34.4"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^5.9.3"
   }
 }

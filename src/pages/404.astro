@@ -1,0 +1,25 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import { posterPaths } from '../lib/field';
+const { minor, major } = posterPaths();
+---
+<Base title="Not found — Rodrigo Figueiredo" description="This address does not exist on rodrigofigueiredo.dev. The work, the CV and the contact details are one click away." noindex>
+  <section class="hero" aria-labelledby="nf-title" style="min-height:88svh">
+    <div class="hero__field" aria-hidden="true">
+      <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" focusable="false">
+        <path d={minor} fill="none" stroke="rgb(237 235 230 / 0.12)" stroke-width="1.1" vector-effect="non-scaling-stroke" />
+        <path d={major} fill="none" stroke="rgb(237 235 230 / 0.3)" stroke-width="1.2" vector-effect="non-scaling-stroke" />
+      </svg>
+    </div>
+    <div class="wrap">
+      <p class="label">Error 404</p>
+      <h1 class="case-title" id="nf-title" style="margin-top:1rem">Off the map.</h1>
+      <p class="case-lede">This address does not lead anywhere. The work is still where it was.</p>
+      <div class="hero__actions" style="margin-top:2.5rem">
+        <a class="btn btn--solid" href="/">Home <Icon name="arrow-right" /></a>
+        <a class="btn" href="/work/">All work <Icon name="arrow-right" /></a>
+      </div>
+    </div>
+  </section>
+</Base>

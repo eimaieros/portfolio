@@ -1,0 +1,21 @@
+---
+import { site } from '../data/site';
+const year = new Date().getFullYear();
+---
+<footer class="site-footer">
+  <div class="wrap site-footer__grid">
+    <div class="site-footer__col">
+      <p><span style="color:var(--fg)">{site.name}</span> — {site.role.toLowerCase()} in {site.location.split(',')[0]}. {site.availability}, {site.relocation.toLowerCase()}.</p>
+      <p>© {year}</p>
+    </div>
+    <div class="site-footer__col">
+      <p>Built with Astro and TypeScript, set in Mona Sans and JetBrains Mono. The contour field is a WebGL2 shader that waits until you move, and <a href="/work/framebudget/">framebudget</a> turns it down if your device struggles. Cookie-free analytics.</p>
+    </div>
+    <div class="site-footer__col">
+      <a href={site.links.github} rel="me">GitHub</a>
+      <a href={site.links.linkedin} rel="me">LinkedIn</a>
+      <a href="/cv/">CV</a>
+      <a href={site.links.source}>Source of this site</a>
+    </div>
+  </div>
+</footer>

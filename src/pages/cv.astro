@@ -1,0 +1,311 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import { site } from '../data/site';
+
+const experience = [
+  {
+    role: 'Tech Manager & Fullstack Developer',
+    org: 'Rock in Rio Lisboa',
+    where: 'Lisbon',
+    when: 'Feb 2026 – Jul 2026',
+    points: [
+      'Developed and maintained the official festival platform, a custom JavaScript and PHP build with no CMS, through the whole 2026 edition: 1.9M users, 18M tracked events, no downtime during the festival.',
+      'Rebuilt pages and sections to current standards, shipped front-end and back-end features and published live content on festival days.',
+      'Watched performance through every peak: ticket on-sales, line-up announcements and the festival itself.',
+      'Organic search brought 1.1M sessions, the largest channel; the ticketing page held a 9.3% bounce rate against a 34% site average.',
+      'Technical point of contact for marketing and production.',
+    ],
+  },
+  {
+    role: 'Web and multimedia, freelance',
+    org: 'Portugal · Italy · Angola',
+    where: 'Remote',
+    when: '2020 – present',
+    points: [
+      'Main client NH Concierge Services (luxury travel, Portugal and the US): design, build and SEO of nhcs.pt, brand media, and the Digital Concierge app in React Native.',
+      'Client sites end to end, from design and build to hosting, SEO and maintenance, for FL Performance (Italy), Valtours Angola, RE/MAX and Espalha Cores.',
+    ],
+  },
+  {
+    role: 'Web developer, Erasmus+ internship',
+    org: 'NKEY SRL',
+    where: 'Tuscany, Italy',
+    when: 'Sep 2023 – Dec 2023',
+    points: ['Web pages, forms, WordPress themes and API integrations, delivered in another language and market.'],
+  },
+  {
+    role: 'Multimedia production and digital marketing, internship',
+    org: 'ProEleven Football Management',
+    where: 'Lisbon',
+    when: 'Mar 2023 – Jun 2023',
+    points: ['Video, graphics, social media and events for players and partners.'],
+  },
+];
+
+const projects = [
+  { name: 'cadence + cadence-mcp', stack: 'FastAPI · PostgreSQL/pgvector · Next.js · MCP', text: 'Technical interview practice that follows up on the answer, with streamed questions and a cited scorecard. 236 tests; MCP server with human confirmation for irreversible actions, 71 tests.', href: '/work/cadence/' },
+  { name: 'boxoffice', stack: 'Django · PostgreSQL · Celery · Redis', text: 'Ticketing backend that cannot oversell: conditional updates, a CHECK constraint, idempotent checkout and signed webhooks. 94 tests against real PostgreSQL.', href: '/work/boxoffice/' },
+  { name: 'framebudget', stack: 'JavaScript · open source', text: 'Runtime frame budget for animated sites: percentile-driven quality tiers that avoid oscillation. 13 KB, no dependencies.', href: '/work/framebudget/' },
+  { name: 'glaze', stack: 'WebGPU · WGSL · open source', text: 'Scroll-driven shader effects over existing images, with the original page as the fallback on every failure path.', href: '/work/glaze/' },
+];
+
+const skills = [
+  ['Languages', 'TypeScript, JavaScript, PHP, Python, SQL'],
+  ['Front end', 'React, Next.js, HTML, CSS and Sass, accessibility, WebGL and WebGPU'],
+  ['Back end', 'Node.js, FastAPI, Django, REST APIs, PostgreSQL, MySQL, Redis, Celery'],
+  ['Platform', 'Git, Docker, GitHub Actions, Cloudflare, AWS, Azure, WordPress'],
+  ['Design', 'Figma, Adobe Creative Cloud, Blender'],
+];
+
+const education = [
+  { name: 'Master’s in Web UX/UI', org: 'IADE · Universidade Europeia', when: '2024' },
+  { name: 'BSc in Multimedia Engineering', org: 'ISTEC, Lisbon', when: '2020 – 2023' },
+  { name: 'CS50’s Introduction to AI with Python', org: 'Harvard University · edX', when: '2025' },
+];
+---
+<Base title={`CV — ${site.name}`} description={`Curriculum vitae of ${site.name}, ${site.role.toLowerCase()} in ${site.location}. ${site.availability}.`}>
+  <div class="cv wrap">
+    <header class="cv__head">
+      <div>
+        <h1 class="cv__name">{site.name}</h1>
+        <p class="cv__role">{site.role}</p>
+        <p class="label cv__where">{site.location} · {site.relocation} · {site.availability}</p>
+      </div>
+      <ul class="cv__contact label">
+        <li><a href={`mailto:${site.email}`}>{site.email}</a></li>
+        <li><a href={site.phoneHref}>{site.phone}</a></li>
+        <li><a href="/">rodrigofigueiredo.dev</a></li>
+        <li><a href={site.links.linkedin}>linkedin.com/in/rodrigomvfigueiredo</a></li>
+        <li><a href={site.links.github}>github.com/eimaieros</a></li>
+      </ul>
+    </header>
+
+    <div class="cv__actions no-print">
+      <button class="btn" type="button" data-print>Print or save as PDF <Icon name="arrow-down" /></button>
+    </div>
+
+    <section class="cv__block" aria-labelledby="cv-summary">
+      <h2 class="cv__h label" id="cv-summary">Profile</h2>
+      <div>
+        <p class="cv__lead">Fullstack developer who kept the Rock in Rio Lisboa 2026 platform up for 1.9M users with no downtime. I build across the stack, TypeScript and React on the front, Node, PHP and Python on the back, PostgreSQL underneath, and I care most about the part that has to hold under load.</p>
+      </div>
+    </section>
+
+    <section class="cv__block" aria-labelledby="cv-exp">
+      <h2 class="cv__h label" id="cv-exp">Experience</h2>
+      <div class="cv__list">
+        {experience.map((e) => (
+          <article class="cv__item">
+            <div class="cv__item-head">
+              <h3>{e.role} <span class="muted">· {e.org}</span></h3>
+              <p class="label">{e.when} · {e.where}</p>
+            </div>
+            <ul class="cv__points">{e.points.map((p) => <li>{p}</li>)}</ul>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="cv__block" aria-labelledby="cv-proj">
+      <h2 class="cv__h label" id="cv-proj">Projects</h2>
+      <div class="cv__list">
+        {projects.map((p) => (
+          <article class="cv__item">
+            <div class="cv__item-head">
+              <h3><a href={p.href}>{p.name}</a></h3>
+              <p class="label">{p.stack}</p>
+            </div>
+            <p class="cv__text">{p.text}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="cv__block" aria-labelledby="cv-skills">
+      <h2 class="cv__h label" id="cv-skills">Skills</h2>
+      <dl class="cv__skills">
+        {skills.map(([k, v]) => (
+          <div><dt class="label">{k}</dt><dd>{v}</dd></div>
+        ))}
+      </dl>
+    </section>
+
+    <section class="cv__block" aria-labelledby="cv-edu">
+      <h2 class="cv__h label" id="cv-edu">Education</h2>
+      <div class="cv__list">
+        {education.map((e) => (
+          <article class="cv__item cv__item--row">
+            <h3>{e.name} <span class="muted">· {e.org}</span></h3>
+            <p class="label">{e.when}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="cv__block" aria-labelledby="cv-lang">
+      <h2 class="cv__h label" id="cv-lang">Languages</h2>
+      <p>{site.languages.map((l) => `${l.name}: ${l.level.toLowerCase()}`).join(' · ')}</p>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .cv {
+    padding-top: calc(var(--header-h) + clamp(2.5rem, 6vw, 5rem));
+    padding-bottom: clamp(4rem, 8vw, 7rem);
+    max-width: 1100px;
+  }
+  .cv__head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2rem;
+    padding-bottom: 2rem;
+    border-bottom: 1px solid var(--line-2);
+  }
+  .cv__name {
+    font-size: var(--step-3);
+    font-weight: 750;
+    font-stretch: 118%;
+    letter-spacing: -0.035em;
+    line-height: 0.95;
+  }
+  .cv__role {
+    margin-top: 0.6rem;
+    font-size: var(--step-1);
+    color: var(--fg-2);
+  }
+  .cv__where {
+    margin-top: 0.8rem;
+  }
+  .cv__contact {
+    display: grid;
+    gap: 0.35rem;
+    text-transform: none;
+    align-content: start;
+  }
+  .cv__contact a {
+    text-decoration: none;
+    color: var(--fg-2);
+  }
+  .cv__contact a:hover {
+    color: var(--fg);
+  }
+  .cv__actions {
+    margin-top: 1.5rem;
+  }
+  .cv__block {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: var(--gutter);
+    padding-block: 2rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .cv__h {
+    padding-top: 0.25rem;
+  }
+  .cv__lead {
+    font-size: var(--step-1);
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+  .cv__list {
+    display: grid;
+    gap: 1.6rem;
+  }
+  .cv__item h3 {
+    font-size: var(--step-0);
+    font-weight: 600;
+  }
+  .cv__item h3 a {
+    text-decoration: none;
+  }
+  .cv__item-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.3rem 1.5rem;
+    align-items: baseline;
+  }
+  .cv__item--row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.3rem 1.5rem;
+    align-items: baseline;
+  }
+  .cv__points {
+    margin-top: 0.6rem;
+    display: grid;
+    gap: 0.35rem;
+    color: var(--fg-2);
+  }
+  .cv__points li {
+    position: relative;
+    padding-left: 1.1rem;
+  }
+  .cv__points li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.72em;
+    width: 0.45rem;
+    height: 1px;
+    background: var(--accent);
+  }
+  .cv__text {
+    margin-top: 0.4rem;
+    color: var(--fg-2);
+  }
+  .cv__skills {
+    display: grid;
+    gap: 0.7rem;
+  }
+  .cv__skills div {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .cv__skills dd {
+    color: var(--fg-2);
+  }
+  @media (max-width: 700px) {
+    .cv__block {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+    }
+    .cv__skills div {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.2rem;
+    }
+  }
+  @media print {
+    @page {
+      size: A4;
+      margin: 14mm 14mm 14mm;
+    }
+    .cv {
+      padding: 0;
+      max-width: none;
+    }
+    .cv__block {
+      padding-block: 0.9rem;
+      grid-template-columns: 9rem minmax(0, 1fr);
+      break-inside: avoid-page;
+    }
+    .cv__item {
+      break-inside: avoid;
+    }
+    .cv__name {
+      font-size: 24pt;
+    }
+    .cv__lead,
+    .cv__role {
+      font-size: 11pt;
+    }
+    .cv__list {
+      gap: 0.8rem;
+    }
+  }
+</style>

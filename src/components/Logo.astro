@@ -1,0 +1,5 @@
+---
+import raw from '../assets/logo-rf.svg?raw';
+const svg = raw.replace('<svg ', '<svg aria-hidden="true" focusable="false" ');
+---
+<Fragment set:html={svg} />

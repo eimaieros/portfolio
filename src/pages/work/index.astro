@@ -1,0 +1,43 @@
+---
+import Base from '../../layouts/Base.astro';
+import WorkList from '../../components/WorkList.astro';
+import Icon from '../../components/Icon.astro';
+import { cases, archiveWork, alsoFor } from '../../data/work';
+import { site } from '../../data/site';
+---
+<Base title={`Work — ${site.name}`} description="Case studies, open-source libraries and client sites by Rodrigo Figueiredo, fullstack developer in Lisbon.">
+  <header class="case-hero wrap">
+    <nav class="case-hero__crumb label" aria-label="Breadcrumb">
+      <a href="/"><Icon name="arrow-left" class="ico" /> Home</a>
+      <span>{cases.length} cases · {archiveWork.length} more sites</span>
+    </nav>
+    <h1 class="case-title">Work</h1>
+    <p class="case-lede">Client platforms, the backends I build to learn what breaks, and the libraries that came out of both.</p>
+  </header>
+
+  <section class="section" style="padding-top:0" aria-label="Case studies">
+    <div class="wrap">
+      <WorkList items={cases} />
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="also-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 class="section-title" id="also-title">Also</h2>
+        <p class="label">Client sites, live</p>
+      </div>
+      <div>
+        {archiveWork.map((a) => (
+          <a class="archive-row" href={a.href} rel="noopener">
+            <span class="archive-row__title">{a.title}</span>
+            <span class="muted">{a.detail}</span>
+            <span class="label">{a.year}</span>
+            <span aria-hidden="true"><Icon name="arrow-up-right" /></span>
+          </a>
+        ))}
+      </div>
+      <p class="label" style="margin-top:2.5rem">Also delivered for {alsoFor.join(', ')}.</p>
+    </div>
+  </section>
+</Base>

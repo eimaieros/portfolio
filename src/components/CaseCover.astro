@@ -1,0 +1,33 @@
+---
+import { Image } from 'astro:assets';
+import type { Case } from '../data/work';
+import BoxofficeArt from './BoxofficeArt.astro';
+
+interface Props {
+  item: Case;
+  widths?: number[];
+  sizes?: string;
+  loading?: 'eager' | 'lazy';
+  fetchpriority?: 'high' | 'low' | 'auto';
+  class?: string;
+  style?: string;
+}
+const { item, widths = [480, 800, 1200, 1600, 2000], sizes = '100vw', loading = 'lazy', fetchpriority, class: cls, style } = Astro.props;
+---
+{item.cover ? (
+  <Image
+    src={item.cover.src}
+    alt={item.cover.alt}
+    widths={widths.filter((w) => w <= item.cover!.src.width)}
+    sizes={sizes}
+    loading={loading}
+    decoding="async"
+    fetchpriority={fetchpriority}
+    format="webp"
+    quality={80}
+    class={cls}
+    style={style}
+  />
+) : item.art === 'boxoffice' ? (
+  <div class={cls} style={style}><BoxofficeArt /></div>
+) : null}

@@ -1,0 +1,29 @@
+---
+interface Props {
+  name: 'arrow-right' | 'arrow-up-right' | 'arrow-down' | 'arrow-left' | 'mail' | 'copy';
+  label?: string;
+  class?: string;
+}
+const { name, label, class: cls } = Astro.props;
+const paths: Record<Props['name'], string> = {
+  'arrow-right': 'M4 12h15M13 6l6 6-6 6',
+  'arrow-left': 'M20 12H5M11 6l-6 6 6 6',
+  'arrow-up-right': 'M7 17L17 7M8 7h9v9',
+  'arrow-down': 'M12 4v15M6 13l6 6 6-6',
+  mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+};
+---
+<svg
+  class={cls}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.6"
+  stroke-linecap="square"
+  stroke-linejoin="miter"
+  aria-hidden={label ? undefined : 'true'}
+  role={label ? 'img' : undefined}
+  aria-label={label}
+  focusable="false"
+><path d={paths[name]} /></svg>

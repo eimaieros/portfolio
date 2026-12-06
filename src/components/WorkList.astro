@@ -1,0 +1,34 @@
+---
+import type { Case } from '../data/work';
+import CaseCover from './CaseCover.astro';
+import Icon from './Icon.astro';
+
+interface Props {
+  items: Case[];
+  start?: number;
+}
+const { items, start = 1 } = Astro.props;
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+<div class="work-list" data-work-list data-xray="ol · work list">
+  {items.map((item, n) => (
+    <a class="work-row" href={`/work/${item.slug}/`} data-slug={item.slug} data-reveal style={`--d:${n}`}>
+      <span class="work-row__thumb" style={`view-transition-name: cover-${item.slug}`}>
+        <CaseCover item={item} widths={[480, 800, 1200]} sizes="(max-width: 900px) 92vw, 1px" />
+      </span>
+      <span class="work-row__index">{pad(n + start)}</span>
+      <span class="work-row__title" style={`view-transition-name: title-${item.slug}`}>{item.title}</span>
+      <span class="work-row__summary">{item.summary}</span>
+      <span class="work-row__meta label">{item.kind}<br />{item.year}</span>
+      <span class="work-row__arrow" aria-hidden="true"><Icon name="arrow-right" /></span>
+    </a>
+  ))}
+</div>
+
+<div class="work-preview" data-work-preview aria-hidden="true">
+  {items.map((item) => (
+    <div class="work-preview__img" data-slug={item.slug}>
+      <CaseCover item={item} widths={[640, 900]} sizes="28rem" style="width:100%;height:100%;object-fit:cover" />
+    </div>
+  ))}
+</div>

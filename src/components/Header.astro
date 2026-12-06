@@ -1,0 +1,19 @@
+---
+import Logo from './Logo.astro';
+import { nav, site } from '../data/site';
+---
+<header class="site-header" data-scrolled="false">
+  <div class="wrap site-header__inner">
+    <a class="brand" href="/" aria-label={`${site.name}, home`}>
+      <Logo />
+      <span class="brand__name" aria-hidden="true">{site.name}<span>{site.role}</span></span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      {nav.map((item) => <a href={item.href}>{item.label}</a>)}
+    </nav>
+    <span class="status"><span class="dot" aria-hidden="true"></span>{site.availability}</span>
+    <button class="xray-toggle" type="button" aria-pressed="false" data-xray-toggle title="Show the grid and how the page is put together">
+      X-ray <kbd aria-hidden="true">X</kbd>
+    </button>
+  </div>
+</header>

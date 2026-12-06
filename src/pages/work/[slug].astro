@@ -1,0 +1,177 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../../layouts/Base.astro';
+import CaseCover from '../../components/CaseCover.astro';
+import BoxofficeFlow from '../../components/BoxofficeFlow.astro';
+import Icon from '../../components/Icon.astro';
+import { cases, nextCase, type Case } from '../../data/work';
+import { site } from '../../data/site';
+
+export function getStaticPaths() {
+  return cases.map((item) => ({ params: { slug: item.slug }, props: { item } }));
+}
+
+interface Props {
+  item: Case;
+}
+const { item } = Astro.props;
+const next = nextCase(item.slug);
+const pad = (n: number) => String(n).padStart(2, '0');
+const phones = item.shots?.some((s) => s.phone);
+const index = cases.findIndex((c) => c.slug === item.slug) + 1;
+
+const jsonld = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CreativeWork',
+    name: item.title,
+    headline: item.lede,
+    description: item.summary,
+    url: `${site.url}/work/${item.slug}/`,
+    dateCreated: item.year.slice(0, 4),
+    author: { '@id': `${site.url}/#person` },
+    keywords: item.tags.join(', '),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${site.url}/` },
+      { '@type': 'ListItem', position: 2, name: 'Work', item: `${site.url}/work/` },
+      { '@type': 'ListItem', position: 3, name: item.title, item: `${site.url}/work/${item.slug}/` },
+    ],
+  },
+];
+---
+<Base
+  title={`${item.title} — ${item.kind === 'Client' ? 'case study' : item.kind.toLowerCase()} · ${site.name}`}
+  description={`${item.summary} ${item.lede}`.slice(0, 300)}
+  image={`/og/${item.slug}.jpg`}
+  type="article"
+  jsonld={jsonld}
+>
+  <article>
+    <header class="case-hero wrap" data-xray="header · case">
+      <nav class="case-hero__crumb label" aria-label="Breadcrumb">
+        <a href="/#work"><Icon name="arrow-left" class="ico" /> Work</a>
+        <span>{pad(index)} / {pad(cases.length)}</span>
+        <span>{item.kind} · {item.year}</span>
+      </nav>
+      <h1 class="case-title" style={`view-transition-name: title-${item.slug}`}>{item.title}</h1>
+      <p class="case-lede" data-reveal>{item.lede}</p>
+
+      <dl class="case-meta" data-reveal>
+        {item.meta.map((m) => (
+          <div>
+            <dt class="label">{m.label}</dt>
+            <dd>{m.value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div class="case-links" data-reveal>
+        {item.links.map((l, n) => (
+          <a class={`btn${n === 0 ? ' btn--solid' : ''}`} href={l.href} data-dir={l.external ? 'out' : undefined} rel={l.external ? 'noopener' : undefined}>
+            {l.label} <Icon name={l.external ? 'arrow-up-right' : 'arrow-right'} />
+          </a>
+        ))}
+      </div>
+    </header>
+
+    <div class="wrap">
+      <div class="case-cover" style={`view-transition-name: cover-${item.slug}`} data-xray="figure · cover">
+        <CaseCover item={item} loading="eager" fetchpriority="high" sizes="(max-width: 1640px) 94vw, 1540px" />
+      </div>
+    </div>
+
+    {item.numbers && (
+      <section class="section" aria-label="Results in numbers">
+        <div class="wrap">
+          <div class="numbers" data-xray="dl · numbers">
+            {item.numbers.map((n, i) => (
+              <div class="number" data-reveal style={`--d:${i}`}>
+                <span class="number__value">{n.value}</span>
+                <span class="number__label label">{n.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    )}
+
+    <section class="section" aria-label="The case" style={item.numbers ? 'padding-top:0' : undefined}>
+      <div class="wrap chapters">
+        {item.sections.map((s, i) => (
+          <section class="chapter" aria-labelledby={`ch-${i}`} data-xray="section · chapter">
+            <div class="chapter__head">
+              <span class="chapter__index label">{pad(i + 1)}</span>
+              <h2 class="chapter__title" id={`ch-${i}`}>{s.heading}</h2>
+            </div>
+            <div class="chapter__body" data-reveal>
+              {s.body.map((p) => <p>{p}</p>)}
+              {s.code && (
+                <pre class="code"><code>{s.code}</code></pre>
+              )}
+            </div>
+          </section>
+        ))}
+        {item.diagram === 'boxoffice' && (
+          <div style="padding-top:2rem"><BoxofficeFlow /></div>
+        )}
+      </div>
+    </section>
+
+    {item.shots && (
+      <section class="section section--tight" aria-labelledby="gallery-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 class="section-title" id="gallery-title">Screens</h2>
+            <p class="label">{item.shots.length} views</p>
+          </div>
+          <div class={`gallery${phones ? ' gallery--phones' : ''}`} data-glaze>
+            {item.shots.map((shot, i) => (
+              <figure class={`shot${shot.phone ? ' shot--phone' : ''}`} data-reveal style={`--d:${i % 4}`}>
+                <div class="shot__frame">
+                  <Image
+                    src={shot.src}
+                    alt={shot.alt}
+                    widths={(shot.phone ? [360, 540, 740] : [640, 960, 1280, 1600, 2000]).filter((w) => w <= shot.src.width)}
+                    sizes={shot.phone ? '(max-width: 800px) 46vw, 22vw' : i === 0 ? '(max-width: 1640px) 94vw, 1540px' : '(max-width: 800px) 94vw, 47vw'}
+                    format="webp"
+                    quality={80}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+                {shot.caption && <figcaption class="label">{shot.caption}</figcaption>}
+              </figure>
+            ))}
+          </div>
+          {item.note && <p class="note label">{item.note}</p>}
+        </div>
+      </section>
+    )}
+
+    {!item.shots && item.note && (
+      <div class="wrap"><p class="note label">{item.note}</p></div>
+    )}
+
+    {item.quote && (
+      <section class="section section--tight" aria-label="Recommendation">
+        <div class="wrap">
+          <figure class="case-quote" data-reveal>
+            <blockquote><p>“{item.quote.text}”</p></blockquote>
+            <figcaption class="label"><b>{item.quote.name}</b> · {item.quote.role} · translated from Portuguese · <a class="link" href={item.quote.href}>original on LinkedIn ↗</a></figcaption>
+          </figure>
+        </div>
+      </section>
+    )}
+
+    <div class="wrap">
+      <a class="next-case" href={`/work/${next.slug}/`} data-xray="a · next case">
+        <span class="label">Next · {next.kind} · {next.year}</span>
+        <span class="next-case__title" style={`view-transition-name: title-${next.slug}`}>{next.title}</span>
+      </a>
+    </div>
+  </article>
+</Base>
