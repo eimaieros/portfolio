@@ -52,6 +52,8 @@ export function startStress(root: HTMLElement, host: StressHost): void {
   if (!ctx || !fctx || !tctx) return;
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  // The optional sound hears tier changes and the frame time (see sound.ts).
+  let lastTier: Tier | null = null;
   const lab = new FrameBudget({
     target: 60,
     window: 30,
@@ -108,6 +110,10 @@ export function startStress(root: HTMLElement, host: StressHost): void {
     if (tierEl) tierEl.textContent = tier;
     if (stateEl) stateEl.textContent = reduced.matches ? 'Minimal: your system asks for less motion' : STATE[tier];
     root.dataset.tier = tier;
+    if (lastTier && lastTier !== tier) {
+      document.dispatchEvent(new CustomEvent('sound:tier', { detail: TIER_INDEX[tier] < TIER_INDEX[lastTier] }));
+    }
+    lastTier = tier;
   }
 
   const drawField = (tier: Tier, still = false, dt = 1 / 60) => {
@@ -223,6 +229,7 @@ export function startStress(root: HTMLElement, host: StressHost): void {
     stopAt = on ? performance.now() + AUTO_STOP_MS : 0;
     toggle.textContent = on ? 'Stop the load' : 'Add load';
     root.dataset.loading = String(on);
+    if (!on) document.dispatchEvent(new CustomEvent('sound:stress', { detail: { active: false, p95: 0 } }));
     if (on && !holding) {
       holding = true;
       host.hold(lab);
@@ -270,6 +277,7 @@ export function startStress(root: HTMLElement, host: StressHost): void {
       if (history.length > HISTORY_MS / SAMPLE_MS + 10) history.splice(0, 10);
       const r = lab.report();
       if (p95El) p95El.textContent = r.samples >= 10 ? `${r.p95Ms.toFixed(1)} ms` : '—';
+      if (active) document.dispatchEvent(new CustomEvent('sound:stress', { detail: { active, p95: r.p95Ms } }));
     }
     drawFrames();
     drawTiers();

@@ -1,5 +1,6 @@
 import { FrameBudget } from '../vendor/framebudget/index.js';
 import { createTicker } from './ticker';
+import type { KineticHandle } from './kinetic';
 import type { TerrainHandle, Tier } from './terrain';
 
 const root = document.documentElement;
@@ -111,8 +112,62 @@ if (hud) {
 /* ---------- hero: kinetic name + live field ---------- */
 
 const kinetic = document.querySelector<HTMLElement>('.kinetic');
-if (kinetic && finePointer.matches && !reducedMotion.matches) {
-  import('./kinetic').then(({ startKinetic }) => startKinetic(kinetic, ticker));
+let kineticName: KineticHandle | null = null;
+if (kinetic && !reducedMotion.matches) {
+  import('./kinetic').then(({ startKinetic }) => {
+    kineticName = startKinetic(kinetic, ticker, !finePointer.matches);
+  });
+}
+
+/* ---------- phone tilt: the camera and the name lean with it ---------- */
+
+/**
+ * Tilt in [-1, 1] on each axis, measured against where the phone has rested
+ * for the last few seconds: holding it at any angle reads as level and only
+ * movement counts. Browsers that allow orientation by default (Chrome on
+ * Android) send readings; where it takes a permission prompt (iOS), none
+ * arrive, because this site never raises that prompt unasked, and the page
+ * simply has no tilt. So: listen, and use whatever comes.
+ */
+function watchTilt(listener: (x: number, y: number) => void) {
+  if (!('DeviceOrientationEvent' in window)) return;
+  let base: { g: number; b: number } | null = null;
+  let last = 0;
+  let sentX = 0;
+  let sentY = 0;
+  // A little dead zone: a hand is never still, and sensor noise should not
+  // keep the terrain drawing at full rate.
+  const dead = (v: number) => (Math.sign(v) * Math.max(0, Math.abs(v) - 0.06)) / 0.94;
+  addEventListener('deviceorientation', (e) => {
+    if (e.gamma == null || e.beta == null) return;
+    const now = performance.now();
+    const dt = last ? Math.min(0.25, (now - last) / 1000) : 0;
+    last = now;
+    if (!base) base = { g: e.gamma, b: e.beta };
+    const k = 1 - Math.exp(-dt / 2.5);
+    base.g += (e.gamma - base.g) * k;
+    base.b += (e.beta - base.b) * k;
+    let dx = (e.gamma - base.g) / 16;
+    let dy = (e.beta - base.b) / 16;
+    // Sideways, the axes swap.
+    const angle = screen.orientation?.angle ?? 0;
+    if (angle === 90) [dx, dy] = [dy, -dx];
+    else if (angle === 270 || angle === -90) [dx, dy] = [-dy, dx];
+    else if (angle === 180) [dx, dy] = [-dx, -dy];
+    const x = dead(Math.max(-1, Math.min(1, dx)));
+    const y = dead(Math.max(-1, Math.min(1, dy)));
+    if (Math.abs(x - sentX) < 0.01 && Math.abs(y - sentY) < 0.01) return;
+    sentX = x;
+    sentY = y;
+    listener(x, y);
+  });
+}
+
+if (!finePointer.matches && !reducedMotion.matches) {
+  watchTilt((x, y) => {
+    field?.lean(x, y);
+    kineticName?.tilt(x, y);
+  });
 }
 
 /* ---------- the flight: scroll position drives the terrain across the page ---------- */
@@ -240,7 +295,8 @@ if (fieldHost && !reducedMotion.matches) {
             const mark = marks[i];
             if (!mark) return;
             mark.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
-            mark.dataset.on = String(p.on);
+            // Labels belong to the work: they show while the cases are on screen.
+            mark.dataset.on = String(p.on && flight > 1.6 && flight < 3.05);
           });
         });
       }

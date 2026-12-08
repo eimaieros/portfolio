@@ -2826,18 +2826,29 @@ main,
   opacity: 1;
 }
 
-@media (max-width: 899px) {
-  .world__marks {
-    display: none;
+/* First visit only (set in the head): the contour lines draw themselves while
+   the page settles in. The name is visible from the first frame. */
+@media (min-width: 900px) {
+  .intro .world .hero__field path {
+    stroke-dasharray: 2400;
+    stroke-dashoffset: 2400;
+    animation: draw 2.6s var(--ease-out) 0.1s forwards;
   }
 }
 
-/* First visit only (set in the head): the contour lines draw themselves while
-   the page settles in. The name is visible from the first frame. */
-.intro .world .hero__field path {
-  stroke-dasharray: 2400;
-  stroke-dashoffset: 2400;
-  animation: draw 2.6s var(--ease-out) 0.1s forwards;
+/* On a phone, drawing thousands of segments is too much paint: the map rises
+   into place instead. */
+@media (max-width: 899px) {
+  .intro .world .hero__field svg {
+    animation: surface 1.8s var(--ease-out) both;
+  }
+}
+
+@keyframes surface {
+  from {
+    opacity: 0;
+    transform: scale(1.12) translateY(4%);
+  }
 }
 
 .intro .site-header,
@@ -3003,19 +3014,7 @@ main,
 
 /* ---------- v4: cursor ---------- */
 
-.has-cursor,
-.has-cursor a,
-.has-cursor button,
-.has-cursor summary,
-.has-cursor label {
-  cursor: none;
-}
-
-.has-cursor input,
-.has-cursor textarea {
-  cursor: auto;
-}
-
+/* The rings follow the pointer; the system cursor stays, so nobody loses it. */
 .cursor {
   position: fixed;
   inset: 0;
@@ -3029,20 +3028,11 @@ main,
   opacity: 1;
 }
 
-.cursor__dot,
 .cursor__rings,
 .cursor__label {
   position: absolute;
   left: 0;
   top: 0;
-}
-
-.cursor__dot {
-  width: 6px;
-  height: 6px;
-  margin: -3px 0 0 -3px;
-  border-radius: 50%;
-  background: var(--fg);
 }
 
 .cursor__rings span {
@@ -3239,5 +3229,266 @@ main,
     stroke-dasharray: 2400;
     stroke-dashoffset: 2400;
     animation: draw 2.8s var(--ease-out) 0.2s forwards;
+  }
+}
+
+/* On a phone the ground rises into place instead of drawing line by line. */
+@media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
+  .case-map svg {
+    animation: surface 1.8s var(--ease-out) 0.1s both;
+  }
+}
+
+
+/* ---------- v5: the atlas holds on phones too (CSS sticky) ---------- */
+
+@media (max-width: 899px) {
+  /* The section is as tall as the screen plus the run of the slide; the
+     track sticks to the top while the page scrolls through that run. */
+  .atlas.is-sticky {
+    height: calc(100vh + var(--atlas-run, 0px));
+    height: calc(100svh + var(--atlas-run, 0px));
+  }
+
+  .atlas.is-sticky .atlas__track {
+    position: sticky;
+    top: 0;
+    display: flex;
+    gap: 0;
+    width: max-content;
+    max-width: none;
+    height: 100vh;
+    height: 100svh;
+    margin: 0;
+    padding: 0;
+    will-change: transform;
+  }
+
+  /* Text at the bottom; the top of the screen is left to the peak. */
+  .atlas.is-sticky .atlas__panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 1.25rem;
+    width: 100vw;
+    height: 100%;
+    padding: calc(var(--header-h) + 1rem) var(--gutter) max(2.25rem, env(safe-area-inset-bottom));
+  }
+
+  .atlas.is-sticky .atlas__cover {
+    order: -1;
+    width: min(66%, 20rem);
+    transform: translateY(0.75rem) scale(0.94);
+    transform-origin: 0 100%;
+    opacity: 0.5;
+    transition: transform 0.9s var(--ease-out), opacity 0.9s var(--ease-out);
+  }
+
+  .atlas.is-sticky .is-active .atlas__cover {
+    transform: none;
+    opacity: 1;
+  }
+
+  .atlas.is-sticky .atlas__title {
+    font-size: clamp(2.6rem, 12.5vw, 4.2rem);
+  }
+
+  .atlas.is-sticky .atlas__summary {
+    font-size: var(--step-0);
+  }
+
+  /* The summit labels show on a phone while the cases are on screen. */
+  .world__marks {
+    display: block;
+  }
+
+  .world__mark {
+    font-size: 0.72rem;
+  }
+}
+
+/* ---------- v5: capabilities stack like cards ---------- */
+
+.caps.is-stacked {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.caps.is-stacked .cap {
+  position: sticky;
+  top: calc(var(--header-h) + 1rem + var(--d, 0) * 1.1rem);
+  min-height: min(60vh, 26rem);
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) + 8px);
+  background: var(--bg-2);
+  transform-origin: 50% 0;
+  box-shadow: 0 -1.5rem 3rem rgb(0 0 0 / 0.35);
+}
+
+.caps.is-stacked .cap__word {
+  font-size: clamp(3.2rem, 1rem + 9vw, 9rem);
+}
+
+/* A card sinks into the dark as the next one covers it (motion.ts). */
+.caps.is-stacked .cap::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: var(--bg);
+  opacity: calc(var(--shade, 0) * 0.6);
+  pointer-events: none;
+}
+
+@media (min-width: 900px) {
+  .caps.is-stacked .cap {
+    display: grid;
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: calc(var(--gutter) * 2);
+    align-content: start;
+  }
+
+  .caps.is-stacked .cap__word {
+    grid-row: 1 / span 3;
+    align-self: end;
+  }
+}
+
+/* ---------- v5: the career path draws its line ---------- */
+
+.path {
+  position: relative;
+}
+
+.path__progress {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent);
+  transform-origin: 50% 0;
+}
+
+/* Each step has a marker on the line. The text keeps full contrast; what
+   lights up as the line reaches a step is its marker and its year. */
+.js-motion .path__item {
+  position: relative;
+  padding-left: 1.25rem;
+}
+
+.js-motion .path__item::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 1.75rem;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  background: var(--bg);
+  transition: background-color 0.5s var(--ease-out), border-color 0.5s var(--ease-out), box-shadow 0.5s var(--ease-out);
+}
+
+.js-motion .path__item > .label {
+  transition: color 0.5s var(--ease-out);
+}
+
+.js-motion .path__item.is-lit::before {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: 0 0 0 4px rgb(255 91 46 / 0.18);
+}
+
+.js-motion .path__item.is-lit > .label {
+  color: var(--accent);
+}
+
+/* ---------- v5: sound you can read ---------- */
+
+/* Once the audio runs, the bars show it: three bands of what is playing. */
+.sound-toggle[aria-pressed='true'] .sound-toggle__bars.is-live span,
+.listen[aria-pressed='true'] .sound-toggle__bars.is-live span {
+  animation: none;
+  transition: height 0.09s linear;
+}
+
+.sound-toggle__bars.is-live span:nth-child(1) {
+  height: calc(22% + var(--b1, 0) * 78%);
+}
+
+.sound-toggle__bars.is-live span:nth-child(2) {
+  height: calc(22% + var(--b2, 0) * 78%);
+}
+
+.sound-toggle__bars.is-live span:nth-child(3) {
+  height: calc(22% + var(--b3, 0) * 78%);
+}
+
+/* Hear it: next to the things whose sound carries information. */
+.listen {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.75rem;
+  padding: 0 1.05rem;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: none;
+  font: 500 var(--step--1) / 1 var(--sans);
+  color: var(--fg-2);
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.listen:hover,
+.listen[aria-pressed='true'] {
+  color: var(--fg);
+  border-color: rgb(237 235 230 / 0.45);
+}
+
+.listen[aria-pressed='true'] .sound-toggle__bars span {
+  background: var(--accent);
+}
+
+.listen:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* What you are hearing, for a few seconds after the sound comes on. */
+.sound-caption {
+  position: fixed;
+  z-index: 60;
+  top: calc(var(--header-h) + 0.5rem);
+  right: var(--gutter);
+  max-width: min(23rem, calc(100vw - 2 * var(--gutter)));
+  margin: 0;
+  padding: 0.75rem 0.95rem;
+  border: 1px solid var(--line-2);
+  border-radius: 0.85rem;
+  background: rgb(11 11 12 / 0.88);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  font: 450 var(--step--1) / 1.4 var(--sans);
+  color: var(--fg);
+  opacity: 0;
+  translate: 0 -0.4rem;
+  transition: opacity 0.4s var(--ease-out), translate 0.4s var(--ease-out);
+  pointer-events: none;
+}
+
+.sound-caption.is-shown {
+  opacity: 1;
+  translate: 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sound-caption {
+    transition: none;
+    translate: none;
   }
 }

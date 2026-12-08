@@ -25,19 +25,39 @@ export function startMotion({ ticker, fine }: Options): void {
   const root = document.documentElement;
   root.classList.add('js-motion');
 
+  // On phones the address bar showing and hiding resizes the viewport; pinned
+  // sections should not re-measure (and jump) every time it does.
+  ScrollTrigger.config({ ignoreMobileResize: true });
+
   // Wheel scrolling gets weight; touch keeps the platform's own physics.
   const lenis = new Lenis({ lerp: 0.12, smoothWheel: true, autoRaf: false });
   lenis.on('scroll', ScrollTrigger.update);
   gsap.ticker.add((time) => lenis.raf(time * 1000));
   gsap.ticker.lagSmoothing(0);
   anchors(lenis);
+  // Keys move the page natively (Tab to a link, Page Down, Space). A wheel
+  // glide still in progress ignores native scrolling and would pull the page
+  // back, so any key ends the glide where it is first.
+  addEventListener(
+    'keydown',
+    () => {
+      if (lenis.isScrolling === 'smooth') lenis.reset();
+    },
+    { capture: true },
+  );
 
   // Pins change every position below them; main.ts re-measures the flight.
   ScrollTrigger.addEventListener('refresh', () => document.dispatchEvent(new Event('motion:refresh')));
 
+  // The pinned atlas first: ScrollTrigger measures in creation order, and a
+  // pin's spacer moves everything below it, so triggers further down the page
+  // must be created after it to be measured with the spacer in place.
+  atlas(lenis);
   headings();
   blocks();
-  atlas(lenis);
+  wordFill();
+  stack();
+  timeline();
   contact();
   marquee();
   casePages();
@@ -70,7 +90,7 @@ function anchors(lenis: Lenis) {
 /* Section headings rise line by line out of a mask as they arrive. */
 function headings() {
   const els = document.querySelectorAll<HTMLElement>(
-    '.section-title, .stress__title, .onsale__title, .chapter__title, .about-grid__lead .big',
+    '.section-title, .stress__title, .onsale__title, .chapter__title',
   );
   els.forEach((el) => {
     if (el.closest('.scene')) return;
@@ -97,7 +117,7 @@ function headings() {
    what starts below the fold is hidden first, so nothing on screen blinks. */
 function blocks() {
   const items = [...document.querySelectorAll<HTMLElement>('[data-reveal]')].filter(
-    (el) => !el.closest('.scene') && !el.matches('.section-title, .contact__title, .about-grid__lead .big, [data-reveal="split"]'),
+    (el) => !el.closest('.scene') && !el.matches('.section-title, .contact__title, .about-grid__lead .big, .cap, .path__item, [data-reveal="split"]'),
   );
   const below = items.filter((el) => el.getBoundingClientRect().top > innerHeight);
   gsap.set(below, { autoAlpha: 0, y: 48 });
@@ -121,8 +141,8 @@ function blocks() {
   });
 }
 
-/* The work atlas: the section pins and the cases slide past horizontally while
-   the camera flies along their peaks. Below 900px it stays a list. */
+/* The work atlas: the section holds and the cases slide past horizontally
+   while the camera flies along their peaks. */
 function atlas(lenis: Lenis) {
   const el = document.querySelector<HTMLElement>('[data-atlas]');
   const track = el?.querySelector<HTMLElement>('[data-atlas-track]');
@@ -138,10 +158,23 @@ function atlas(lenis: Lenis) {
     focusCase(i);
   };
 
+  // Wide screens pin the section with ScrollTrigger. Phones use CSS sticky
+  // instead: the browser holds the section on its own scrolling thread, so it
+  // does not shiver on touch scrolling the way a script-driven pin can.
   const mm = gsap.matchMedia();
-  mm.add('(min-width: 900px)', () => {
+  mm.add({ wide: '(min-width: 900px)', narrow: '(max-width: 899px)' }, (context) => {
+    const wide = Boolean(context.conditions?.wide);
     el.classList.add('is-pinned');
+    if (!wide) el.classList.add('is-sticky');
     const distance = () => Math.max(0, track.scrollWidth - innerWidth);
+    // On a phone each case gets most of a screen of scrolling, so one flick
+    // of the thumb does not skip past three of them.
+    const run = () => Math.round((panels.length - 1) * document.documentElement.clientHeight * 0.85);
+    const setRun = () => {
+      if (!wide) el.style.setProperty('--atlas-run', `${run()}px`);
+    };
+    setRun();
+    const tilt = wide ? 3 : 2;
     const skew = gsap.quickTo(track, 'skewX', { duration: 0.5, ease: 'power3.out' });
     const tween = gsap.to(track, {
       x: () => -distance(),
@@ -149,18 +182,38 @@ function atlas(lenis: Lenis) {
       scrollTrigger: {
         trigger: el,
         start: 'top top',
-        end: () => `+=${distance()}`,
-        pin: true,
-        scrub: 0.6,
+        end: wide ? () => `+=${distance()}` : 'bottom bottom',
+        pin: wide,
+        scrub: wide ? 0.6 : 0.35,
         invalidateOnRefresh: true,
-        anticipatePin: 1,
+        anticipatePin: wide ? 1 : 0,
+        onRefreshInit: setRun,
+        // On a phone, settle on a case once the thumb lets go.
+        snap: wide
+          ? undefined
+          : {
+              // To each case, kept a hair inside the ends: exactly at the start
+              // or end the trigger reads as inactive and the first and last
+              // peaks would not light.
+              snapTo: (v: number) => {
+                const step = 1 / Math.max(1, panels.length - 1);
+                return gsap.utils.clamp(0.002, 0.998, Math.round(v / step) * step);
+              },
+              duration: { min: 0.2, max: 0.5 },
+              delay: 0.08,
+              ease: 'power2.out',
+              // The nearest case to where the scroll came to rest, not a guess
+              // from the flick's speed, which can throw it to the far end.
+              inertia: false,
+              directional: false,
+            },
         onToggle: (self) => {
           inside = self.isActive;
           if (!inside) setCurrent(-1);
         },
         onUpdate: (self) => {
           setCurrent(Math.round(self.progress * (panels.length - 1)));
-          skew(gsap.utils.clamp(-3, 3, self.getVelocity() / -500));
+          skew(gsap.utils.clamp(-tilt, tilt, self.getVelocity() / -500));
         },
       },
     });
@@ -176,7 +229,8 @@ function atlas(lenis: Lenis) {
     el.addEventListener('focusin', onFocus);
 
     return () => {
-      el.classList.remove('is-pinned');
+      el.classList.remove('is-pinned', 'is-sticky');
+      el.style.removeProperty('--atlas-run');
       el.removeEventListener('focusin', onFocus);
       gsap.set(track, { clearProps: 'transform' });
     };
@@ -188,12 +242,74 @@ function atlas(lenis: Lenis) {
     p.addEventListener('pointerleave', () => focusCase(inside ? current : -1));
   });
 
-  // On a phone the list scrolls normally; light the case that crosses the middle.
-  if (!matchMedia('(min-width: 900px)').matches) {
-    panels.forEach((p, i) =>
-      ScrollTrigger.create({ trigger: p, start: 'top 60%', end: 'bottom 40%', onToggle: (self) => self.isActive && setCurrent(i) }),
+}
+
+/* A statement that fills in word by word as you read down the page. Words
+   not reached yet sit at 0.4 opacity: still above 3:1 against the ground at
+   this size, so the line is readable before the fill gets to it. */
+function wordFill() {
+  document.querySelectorAll<HTMLElement>('.about-grid__lead .big').forEach((el) => {
+    SplitText.create(el, {
+      type: 'words',
+      aria: 'none',
+      autoSplit: true,
+      onSplit: (self) =>
+        gsap.fromTo(
+          self.words,
+          { opacity: 0.4 },
+          {
+            opacity: 1,
+            ease: 'none',
+            stagger: 0.1,
+            scrollTrigger: { trigger: el, start: 'top 82%', end: 'bottom 45%', scrub: true },
+          },
+        ),
+    });
+  });
+}
+
+/* What I do: the four capabilities stack like cards. Each one sticks under
+   the header (CSS) and the ones beneath sink back as the next arrives. */
+function stack() {
+  const cards = gsap.utils.toArray<HTMLElement>('.caps .cap');
+  if (cards.length < 2) return;
+  document.querySelector('.caps')?.classList.add('is-stacked');
+  cards.forEach((card, i) => {
+    const next = cards[i + 1];
+    if (!next) return;
+    // --shade darkens the card through a pseudo-element (CSS): cheaper than
+    // a filter on a large element, which repaints the whole card each frame.
+    gsap.fromTo(
+      card,
+      { scale: 1, '--shade': 0 },
+      {
+        scale: 0.92 - (cards.length - i) * 0.01,
+        '--shade': 1,
+        ease: 'none',
+        scrollTrigger: { trigger: next, start: 'top 80%', end: 'top 25%', scrub: true },
+      },
     );
-  }
+  });
+}
+
+/* The career path draws its own line as you scroll it, and each step lights
+   up when the line reaches it. */
+function timeline() {
+  const path = document.querySelector<HTMLElement>('.path');
+  if (!path) return;
+  const line = document.createElement('span');
+  line.className = 'path__progress';
+  line.setAttribute('aria-hidden', 'true');
+  path.prepend(line);
+  gsap.fromTo(line, { scaleY: 0 }, { scaleY: 1, ease: 'none', scrollTrigger: { trigger: path, start: 'top 70%', end: 'bottom 70%', scrub: true } });
+  path.querySelectorAll<HTMLElement>('.path__item').forEach((item) =>
+    ScrollTrigger.create({
+      trigger: item,
+      start: 'top 70%',
+      onEnter: () => item.classList.add('is-lit'),
+      onLeaveBack: () => item.classList.remove('is-lit'),
+    }),
+  );
 }
 
 /* The closing line builds itself letter by letter as it rises into view. */
@@ -261,10 +377,11 @@ function cursor(ticker: Ticker) {
   const el = document.createElement('div');
   el.className = 'cursor';
   el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = '<span class="cursor__rings"><span></span><span></span></span><span class="cursor__dot"></span><span class="cursor__label"></span>';
+  // Rings and a label only: the system cursor stays visible, so the pointer
+  // is never hidden behind a drawing of a pointer.
+  el.innerHTML = '<span class="cursor__rings"><span></span><span></span></span><span class="cursor__label"></span>';
   document.body.append(el);
   const rings = el.querySelector<HTMLElement>('.cursor__rings')!;
-  const dot = el.querySelector<HTMLElement>('.cursor__dot')!;
   const label = el.querySelector<HTMLElement>('.cursor__label')!;
   document.documentElement.classList.add('has-cursor');
 
@@ -278,7 +395,6 @@ function cursor(ticker: Ticker) {
     const k = 1 - Math.exp(-dt * 16);
     rx += (x - rx) * k;
     ry += (y - ry) * k;
-    dot.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     rings.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
     label.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
     return Math.abs(x - rx) + Math.abs(y - ry) > 0.2;

@@ -132,6 +132,17 @@ export function startOnsale(root: HTMLElement): void {
     root.dataset.oversold = String(over > 0);
   };
 
+  // The optional sound plays the sale as it happens (see sound.ts).
+  let heard = { requests: 0, sold: 0 };
+  const announce = () => {
+    const s = sale?.state;
+    if (!s) return;
+    const over = Math.max(0, s.sold - CAP) - Math.max(0, heard.sold - CAP);
+    const detail = { requests: s.requests - heard.requests, sold: s.sold - heard.sold - over, over };
+    heard = { requests: s.requests, sold: s.sold };
+    if (detail.requests > 0 || detail.sold > 0 || over > 0) document.dispatchEvent(new CustomEvent('sound:sale', { detail }));
+  };
+
   const finish = () => {
     running = false;
     runBtn.removeAttribute('aria-disabled');
@@ -140,6 +151,7 @@ export function startOnsale(root: HTMLElement): void {
     if (!sale || !verdict) return;
     const { sold, refused } = sale.state;
     const over = sold - CAP;
+    document.dispatchEvent(new CustomEvent('sound:verdict', { detail: over <= 0 }));
     if (mode === 'naive') {
       verdict.textContent =
         over > 0
@@ -159,6 +171,7 @@ export function startOnsale(root: HTMLElement): void {
     sale.advance(t - t0);
     draw();
     report();
+    announce();
     if (sale.done) finish();
     else raf = requestAnimationFrame(frame);
   };
@@ -170,6 +183,7 @@ export function startOnsale(root: HTMLElement): void {
     running = true;
     cancelAnimationFrame(raf);
     sale = createSale(mode);
+    heard = { requests: 0, sold: 0 };
     if (verdict) verdict.textContent = '';
     root.dataset.running = 'true';
     runBtn.setAttribute('aria-disabled', 'true');

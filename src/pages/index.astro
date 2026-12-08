@@ -87,6 +87,9 @@ const title = `${site.name} — ${site.role}, Lisbon`;
           <p class="muted" data-reveal>Add load makes every particle expensive to draw: about 28 ms of work per frame at full quality, more than a whole frame’s budget. framebudget sees frames go over budget and drops a tier, so the page runs smooth again with the load still on. Later it tries the higher tier again, fails fast, and waits longer before the next attempt.</p>
           <div class="stress__controls" data-reveal>
             <button class="btn btn--solid" type="button" data-stress-toggle>Add load</button>
+            <button type="button" class="listen" data-listen aria-pressed="false" title="A hum that roughens as frames run long, and two notes each time it changes tier">
+              <span class="sound-toggle__bars" aria-hidden="true"><span></span><span></span><span></span></span><span data-listen-label>Hear it</span>
+            </button>
             <label class="stress__slider label">
               Cost at full
               <input type="range" min="10" max="60" step="1" value="28" data-stress-ms />

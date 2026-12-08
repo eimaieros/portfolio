@@ -1,8 +1,9 @@
 ---
 /**
- * The selected work as an atlas: on a wide screen the section pins and the
- * cases slide past while the camera flies along their peaks (motion.ts); on a
- * phone, or with reduced motion, it is a plain list.
+ * The selected work as an atlas: the section holds still and the cases slide
+ * past while the camera flies along their peaks (motion.ts). Wide screens pin
+ * it with ScrollTrigger, phones with CSS sticky. With reduced motion, or
+ * before the motion layer loads, it is a plain list.
  */
 import type { Case } from '../data/work';
 import CaseCover from './CaseCover.astro';

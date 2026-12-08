@@ -95,7 +95,7 @@ const speculation = {
       document.documentElement.classList.add('js');
       // The opening sequence plays once per visit, on a wide screen, with motion allowed.
       try {
-        if (location.pathname === '/' && !sessionStorage.getItem('intro') && matchMedia('(min-width: 900px) and (prefers-reduced-motion: no-preference)').matches) {
+        if (location.pathname === '/' && !sessionStorage.getItem('intro') && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
           document.documentElement.classList.add('intro');
           sessionStorage.setItem('intro', '1');
         }

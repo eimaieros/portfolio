@@ -147,6 +147,8 @@ export interface TerrainHandle {
   setFocus(index: number): void;
   /** Called after each drawn frame with the peaks' summits in host pixels. */
   onPeaks(cb: ((points: { x: number; y: number; on: boolean }[]) => void) | null): void;
+  /** Lean the camera, x and y in [-1, 1]: the phone's tilt, where there is one. */
+  lean(x: number, y: number): void;
   destroy(): void;
 }
 
@@ -457,6 +459,8 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
   const points = PEAKS.map(() => ({ x: 0, y: 0, on: false }));
 
   const pointer = { x: 0.8, y: 0.5, tx: 0.8, ty: 0.5, press: 0, target: 0, cx: 0, cy: 0 };
+  // The camera leans a few degrees toward a mouse, or with a phone's tilt.
+  const lean = { x: 0, y: 0, tx: 0, ty: 0 };
 
   const resize = () => {
     const rect = host.getBoundingClientRect();
@@ -501,12 +505,18 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     pointer.cx = e.clientX;
     pointer.cy = e.clientY;
     pointer.target = 1;
+    if (e.pointerType === 'mouse') {
+      lean.tx = 0.45 * ((e.clientX / Math.max(1, innerWidth)) * 2 - 1);
+      lean.ty = 0.45 * ((e.clientY / Math.max(1, innerHeight)) * 2 - 1);
+    }
     aim();
     activeUntil = performance.now() + 1600;
     wake();
   };
   const onLeave = () => {
     pointer.target = 0;
+    lean.tx = 0;
+    lean.ty = 0;
     wake();
   };
 
@@ -523,12 +533,17 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     pointer.x += (pointer.tx - pointer.x) * k;
     pointer.y += (pointer.ty - pointer.y) * k;
     pointer.press += (pointer.target - pointer.press) * (1 - Math.exp(-dt * 3.5));
+    const kl = 1 - Math.exp(-dt * 3);
+    lean.x += (lean.tx - lean.x) * kl;
+    lean.y += (lean.ty - lean.y) * kl;
     const before = shown;
     shown += (progress - shown) * (1 - Math.exp(-dt * 7));
     if (Math.abs(progress - shown) < 0.0005) shown = progress;
     const moving =
       shown !== before ||
       Math.abs(pointer.press - pointer.target) > 0.002 ||
+      Math.abs(lean.tx - lean.x) > 0.002 ||
+      Math.abs(lean.ty - lean.y) > 0.002 ||
       focus.some((f, i) => Math.abs(f - (focusTarget === i ? 1 : 0)) > 0.003);
     if (!idle) time += dt * 0.55;
 
@@ -540,7 +555,9 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     lastDraw = now;
 
     const aspect = width / height;
-    const fp = flightParams(shown, aspect, way);
+    const fp = { ...flightParams(shown, aspect, way) };
+    fp.yaw += lean.x * 7;
+    fp.pitch += lean.y * 4;
     cam = cameraFrom(fp);
     if (pointer.target) aim();
     for (let i = 0; i < 4; i++) {
@@ -639,6 +656,12 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     },
     onPeaks(cb) {
       onPeaks = cb;
+    },
+    lean(x, y) {
+      lean.tx = clamp(x, -1, 1);
+      lean.ty = clamp(y, -1, 1);
+      activeUntil = performance.now() + 1200;
+      wake();
     },
     destroy() {
       subscription.remove();

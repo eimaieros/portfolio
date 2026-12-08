@@ -1,7 +1,10 @@
 /**
- * The name in the hero leans away from the pointer: letters near it narrow
- * and get heavier, as if pressed. Letter centres are measured at rest and on
- * resize only, so the loop writes styles and never reads layout.
+ * The name in the hero leans away from a press: letters near it narrow and
+ * get heavier, as if pressed. With a mouse the press is the pointer. A touch
+ * screen has no pointer to follow, so there the press runs across the name as
+ * you scroll it away, and follows the phone's tilt where the phone reports
+ * one. Letter centres are measured at rest and on resize only, so the loop
+ * writes styles and never reads layout.
  */
 import type { Ticker } from './ticker';
 
@@ -15,15 +18,26 @@ interface Letter {
   qg: number;
 }
 
-export function startKinetic(root: HTMLElement, ticker: Ticker): () => void {
+export interface KineticHandle {
+  /** Phone tilt, x and y in [-1, 1]. */
+  tilt(x: number, y: number): void;
+  stop(): void;
+}
+
+export function startKinetic(root: HTMLElement, ticker: Ticker, coarse = false): KineticHandle {
   const els = Array.from(root.querySelectorAll<HTMLElement>('.ch'));
-  if (!els.length) return () => {};
+  if (!els.length) return { tilt: () => {}, stop: () => {} };
 
   let letters: Letter[] = [];
   let px = -1e4;
   let py = -1e4;
   let inside = false;
+  let strength = 1;
   let radius = 200;
+  const box = { x0: 0, x1: 0, y0: 0, y1: 0 };
+  let wave = false;
+  let tiltX = 0;
+  let tiltY = 0;
 
   const measure = () => {
     for (const l of letters) {
@@ -34,7 +48,11 @@ export function startKinetic(root: HTMLElement, ticker: Ticker): () => void {
       const r = el.getBoundingClientRect();
       return { el, cx: r.left + r.width / 2 + scrollX, cy: r.top + r.height / 2 + scrollY, w: 125, g: 800, qw: 125, qg: 800 };
     });
-    radius = Math.max(140, innerWidth * 0.16);
+    box.x0 = Math.min(...letters.map((l) => l.cx));
+    box.x1 = Math.max(...letters.map((l) => l.cx));
+    box.y0 = Math.min(...letters.map((l) => l.cy));
+    box.y1 = Math.max(...letters.map((l) => l.cy));
+    radius = coarse ? Math.max(90, innerWidth * 0.3) : Math.max(140, innerWidth * 0.16);
   };
 
   // Values are quantised before they are written: every distinct pair of
@@ -59,7 +77,7 @@ export function startKinetic(root: HTMLElement, ticker: Ticker): () => void {
       if (inside) {
         const dx = px - l.cx;
         const dy = (py - l.cy) * 1.6;
-        const f = Math.exp(-(dx * dx + dy * dy) / (radius * radius));
+        const f = strength * Math.exp(-(dx * dx + dy * dy) / (radius * radius));
         tw = 125 - 50 * f;
         tg = 800 + 100 * f;
       }
@@ -76,11 +94,14 @@ export function startKinetic(root: HTMLElement, ticker: Ticker): () => void {
     return moving;
   });
 
+  /* ---- with a mouse ---- */
+
   const zone = root.closest('section') ?? root;
   const onMove = (e: PointerEvent) => {
     if (e.pointerType !== 'mouse') return;
     px = e.clientX + scrollX;
     py = e.clientY + scrollY;
+    strength = 1;
     inside = true;
     sub.wake();
   };
@@ -89,13 +110,50 @@ export function startKinetic(root: HTMLElement, ticker: Ticker): () => void {
     sub.wake();
   };
 
+  /* ---- on a touch screen ---- */
+
+  // Tilt moves the press around the middle of the name; how far it tips
+  // decides how hard it presses.
+  const fromTilt = () => {
+    const amount = Math.min(1, Math.hypot(tiltX, tiltY) * 1.6);
+    inside = amount > 0.03;
+    strength = amount;
+    px = (box.x0 + box.x1) / 2 + tiltX * (box.x1 - box.x0) * 0.6;
+    py = (box.y0 + box.y1) / 2 + tiltY * (box.y1 - box.y0) * 0.8;
+  };
+
+  // Scrolling the name away sends the press across it, from the first letter
+  // to the last, strongest halfway.
+  const onScroll = () => {
+    if (!letters.length) return;
+    const p = scrollY / Math.max(1, innerHeight * 0.7);
+    const was = wave;
+    wave = p > 0 && p < 1;
+    if (wave) {
+      px = box.x0 - radius * 0.4 + p * (box.x1 - box.x0 + radius * 0.8);
+      py = box.y0 + p * (box.y1 - box.y0);
+      strength = Math.sin(p * Math.PI);
+      inside = true;
+    } else if (was) {
+      fromTilt();
+    }
+    if (wave || was) sub.wake();
+  };
+
   // The intro animation owns the letters until it ends; after that the
   // inline custom properties take over.
+  let live = false;
   const ready = () => {
+    live = true;
     root.classList.add('is-ready');
     measure();
-    zone.addEventListener('pointermove', onMove as EventListener, { passive: true });
-    zone.addEventListener('pointerleave', onLeave, { passive: true });
+    if (coarse) {
+      addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+    } else {
+      zone.addEventListener('pointermove', onMove as EventListener, { passive: true });
+      zone.addEventListener('pointerleave', onLeave, { passive: true });
+    }
   };
   const last = els[els.length - 1];
   const done = getComputedStyle(last).animationName === 'none';
@@ -110,10 +168,20 @@ export function startKinetic(root: HTMLElement, ticker: Ticker): () => void {
   window.addEventListener('resize', onResize, { passive: true });
   document.fonts?.ready.then(() => letters.length && measure());
 
-  return () => {
-    sub.remove();
-    window.removeEventListener('resize', onResize);
-    zone.removeEventListener('pointermove', onMove as EventListener);
-    zone.removeEventListener('pointerleave', onLeave);
+  return {
+    tilt(x, y) {
+      tiltX = x;
+      tiltY = y;
+      if (!live || wave) return;
+      fromTilt();
+      sub.wake();
+    },
+    stop() {
+      sub.remove();
+      window.removeEventListener('resize', onResize);
+      removeEventListener('scroll', onScroll);
+      zone.removeEventListener('pointermove', onMove as EventListener);
+      zone.removeEventListener('pointerleave', onLeave);
+    },
   };
 }
