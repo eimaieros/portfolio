@@ -3492,3 +3492,24 @@ main,
     translate: none;
   }
 }
+
+/* ---------- v5: presses answer on touch screens ---------- */
+
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+  .btn,
+  .listen,
+  .sound-toggle,
+  .seg__btn,
+  .xray-toggle {
+    transition: transform 0.25s var(--ease-out), background-color 0.2s, color 0.2s, border-color 0.2s;
+  }
+
+  .btn:active,
+  .listen:active,
+  .sound-toggle:active,
+  .seg__btn:active,
+  .xray-toggle:active {
+    transform: scale(0.95);
+    transition-duration: 0.06s;
+  }
+}

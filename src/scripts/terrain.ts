@@ -528,7 +528,10 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     if (tier === 'minimal') return !coarse;
 
     const now = performance.now();
-    const idle = coarse && now > activeUntil;
+    // A phone rests the drift when nobody has touched or scrolled for a
+    // moment, to save battery, except on the opening screen: the first
+    // thing anyone sees is a map that is alive.
+    const idle = coarse && now > activeUntil && progress > 0.15;
     const k = 1 - Math.exp(-dt * 7);
     pointer.x += (pointer.tx - pointer.x) * k;
     pointer.y += (pointer.ty - pointer.y) * k;

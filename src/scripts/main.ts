@@ -282,7 +282,10 @@ if (fieldHost && !reducedMotion.matches) {
   // key or a scroll. Until then the SVG poster is the stage, which keeps the
   // first load free of GPU work.
   const events = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'] as const;
+  let begun = false;
   const begin = () => {
+    if (begun) return;
+    begun = true;
     events.forEach((ev) => removeEventListener(ev, begin));
     import('./terrain').then(({ startTerrain }) => {
       field = startTerrain(fieldHost, ticker, !finePointer.matches);
@@ -302,7 +305,19 @@ if (fieldHost && !reducedMotion.matches) {
       }
     });
   };
-  const arm = () => events.forEach((ev) => addEventListener(ev, begin, { passive: true, once: true }));
+  const arm = () => {
+    events.forEach((ev) => addEventListener(ev, begin, { passive: true, once: true }));
+    // A phone has no pointer moving over the page to wake it, and the first
+    // touch may be a while coming: once the page is idle, start anyway, so
+    // the opening map is already drifting when the intro ends.
+    if (!finePointer.matches) {
+      const idle = () =>
+        'requestIdleCallback' in window ? requestIdleCallback(begin, { timeout: 2500 }) : setTimeout(begin, 300);
+      // On a first visit the map surfaces in the intro (CSS) first; the live
+      // terrain takes over once that has settled, not halfway through it.
+      setTimeout(idle, root.classList.contains('intro') ? 1900 : 0);
+    }
+  };
   if (document.readyState === 'complete') arm();
   else addEventListener('load', arm, { once: true });
 }
