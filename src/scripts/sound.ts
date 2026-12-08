@@ -343,6 +343,24 @@ export function startSound(header: HTMLButtonElement, flight: () => number): voi
     pair.forEach((f, i) => tone(f, 0.5, 0.05, 'triangle', i * 0.13));
   });
 
+  // A tap on the map: a drop, its pitch rising as it lands.
+  document.addEventListener('terrain:ripple', () => {
+    if (!running() || !engine) return;
+    const { ctx, master } = engine;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.setValueAtTime(420, t);
+    o.frequency.exponentialRampToValueAtTime(1180, t + 0.05);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.05, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + 0.4);
+    tone(880, 0.9, 0.012, 'sine', 0.06);
+  });
+
   // Anything you can press answers softly.
   document.addEventListener('pointerover', (e) => {
     const t = (e.target as Element | null)?.closest?.('a, button');

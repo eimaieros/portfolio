@@ -114,12 +114,25 @@ const jsonld = [
       <section class="section" aria-label="Results in numbers">
         <div class="wrap">
           <div class="numbers" data-xray="dl · numbers">
-            {item.numbers.map((n, i) => (
-              <div class="number" data-reveal style={`--d:${i}`}>
-                <span class="number__value">{n.value}</span>
-                <span class="number__label label">{n.label}</span>
-              </div>
-            ))}
+            {item.numbers.map((n, i) => {
+              // '1.9M' counts up from 0 to 1.9 with an M after it (main.ts);
+              // the counting copy is hidden from screen readers, which get
+              // the final value once.
+              const m = /^(\d+(?:\.(\d+))?)(.*)$/.exec(n.value);
+              return (
+                <div class="number" data-reveal style={`--d:${i}`}>
+                  {m ? (
+                    <>
+                      <span class="number__value" aria-hidden="true" data-count={m[1]} data-decimals={m[2]?.length ?? 0} data-suffix={m[3]}>{n.value}</span>
+                      <span class="sr-only">{n.value}</span>
+                    </>
+                  ) : (
+                    <span class="number__value">{n.value}</span>
+                  )}
+                  <span class="number__label label">{n.label}</span>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>

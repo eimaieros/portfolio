@@ -62,12 +62,23 @@ uniform vec2 uSpikeAt;
 uniform vec2 uPointer;
 uniform float uPress;
 uniform vec4 uPeaks[4];
+// A tap on the page sends rings across the ground from where it landed:
+// xy the centre, z the radius of the front, w the strength.
+uniform vec4 uRipple;
+float ring(vec2 q) {
+  if (uRipple.w <= 0.0) return 0.0;
+  float r = length(q - uRipple.xy);
+  float a = r - uRipple.z;
+  float b = r - uRipple.z * 0.6;
+  return uRipple.w * (exp(-a * a * 220.0) + 0.55 * exp(-b * b * 220.0));
+}
 float level(vec2 q) {
   vec2 d = q - uSpikeAt;
   vec2 p = q - uPointer;
   float v = field(q, uTime)
     + uSpike * exp(-dot(d, d) * 16.0)
-    + uPress * 0.05 * exp(-dot(p, p) * 30.0);
+    + uPress * 0.05 * exp(-dot(p, p) * 30.0)
+    + 0.08 * ring(q);
   for (int i = 0; i < 4; i++) {
     vec2 e = q - uPeaks[i].xy;
     v += uPeaks[i].z * exp(-dot(e, e) * 22.0);
@@ -119,7 +130,7 @@ void main() {
 
   vec2 dp = vQ - uPointer;
   vec2 ds = vQ - uSpikeAt;
-  float heat = exp(-dot(dp, dp) * 16.0) * uPress * 1.2 + exp(-dot(ds, ds) * 16.0) * uGlow * 1.15;
+  float heat = exp(-dot(dp, dp) * 16.0) * uPress * 1.2 + exp(-dot(ds, ds) * 16.0) * uGlow * 1.15 + ring(vQ) * 0.7;
   for (int i = 0; i < 4; i++) {
     vec2 e = vQ - uPeaks[i].xy;
     heat += exp(-dot(e, e) * 22.0) * uPeaks[i].w;
@@ -407,6 +418,7 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
       glow: u('uGlow'),
       boost: u('uBoost'),
       peaks: u('uPeaks[0]'),
+      ripple: u('uRipple'),
     };
     gl.useProgram(prog);
     gl.uniform2f(u('uSpikeAt'), SPIKE[0], SPIKE[1]);
@@ -483,11 +495,11 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     wake();
   };
 
-  /** Pointer ray onto the ground plane, in field units. */
-  const aim = () => {
+  /** A screen point's ray onto the ground plane, in field units. */
+  const groundAt = (cx: number, cy: number): [number, number] | null => {
     const rect = host.getBoundingClientRect();
-    const nx = ((pointer.cx - rect.left) / rect.width) * 2 - 1;
-    const ny = 1 - ((pointer.cy - rect.top) / rect.height) * 2;
+    const nx = ((cx - rect.left) / rect.width) * 2 - 1;
+    const ny = 1 - ((cy - rect.top) / rect.height) * 2;
     const t = Math.tan((cam.fov * RAD) / 2);
     const aspect = rect.width / rect.height;
     const dir = norm([
@@ -495,10 +507,37 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
       cam.fwd[1] + nx * t * aspect * cam.right[1] + ny * t * cam.up[1],
       cam.fwd[2] + nx * t * aspect * cam.right[2] + ny * t * cam.up[2],
     ]);
-    if (dir[1] >= -1e-4) return;
+    if (dir[1] >= -1e-4) return null;
     const k = -cam.eye[1] / dir[1];
-    pointer.tx = cam.eye[0] + dir[0] * k;
-    pointer.ty = cam.eye[2] + dir[2] * k;
+    return [cam.eye[0] + dir[0] * k, cam.eye[2] + dir[2] * k];
+  };
+
+  /** Pointer ray onto the ground plane. */
+  const aim = () => {
+    const g = groundAt(pointer.cx, pointer.cy);
+    if (!g) return;
+    pointer.tx = g[0];
+    pointer.ty = g[1];
+  };
+
+  // A tap or click on the page (not on a link, a button or a field) sends
+  // rings across the ground from the point under it. Click, not pointerdown:
+  // on a phone the start of a scroll is a pointerdown too, and only a tap
+  // should touch the map.
+  const ripple = { x: 0, y: 0, start: -1 };
+  const RIPPLE_S = 2.8;
+  const onTap = (e: MouseEvent) => {
+    const target = e.target as Element | null;
+    if (target?.closest('a, button, input, textarea, select, label, summary, canvas, [role="button"], [contenteditable="true"]')) return;
+    if (getSelection()?.toString()) return;
+    const g = groundAt(e.clientX, e.clientY);
+    if (!g) return;
+    ripple.x = g[0];
+    ripple.y = g[1];
+    ripple.start = performance.now();
+    activeUntil = ripple.start + 1600;
+    document.dispatchEvent(new CustomEvent('terrain:ripple'));
+    wake();
   };
 
   const onMove = (e: PointerEvent) => {
@@ -542,7 +581,19 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     const before = shown;
     shown += (progress - shown) * (1 - Math.exp(-dt * 7));
     if (Math.abs(progress - shown) < 0.0005) shown = progress;
+    let rippleR = 0;
+    let rippleW = 0;
+    if (ripple.start >= 0) {
+      const age = (now - ripple.start) / 1000;
+      if (age < RIPPLE_S) {
+        rippleR = 0.04 + age * 0.72;
+        rippleW = (1 - age / RIPPLE_S) ** 2;
+      } else {
+        ripple.start = -1;
+      }
+    }
     const moving =
+      ripple.start >= 0 ||
       shown !== before ||
       Math.abs(pointer.press - pointer.target) > 0.002 ||
       Math.abs(lean.tx - lean.x) > 0.002 ||
@@ -599,6 +650,7 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     gl.uniform1f(loc.time, time);
     gl.uniform2f(loc.pointer, pointer.x, pointer.y);
     gl.uniform1f(loc.press, pointer.press);
+    gl.uniform4f(loc.ripple, ripple.x, ripple.y, rippleR, rippleW);
     gl.uniform1f(loc.line, 0.62 * scale);
     gl.uniform2f(loc.fog, cam.dist * 1.6, cam.dist * 3.2);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -627,6 +679,7 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
   zone.addEventListener('pointermove', onMove as EventListener, { passive: true });
   zone.addEventListener('pointerdown', onMove as EventListener, { passive: true });
   zone.addEventListener('pointerleave', onLeave, { passive: true });
+  document.addEventListener('click', onTap);
 
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
@@ -673,6 +726,7 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
       zone.removeEventListener('pointermove', onMove as EventListener);
       zone.removeEventListener('pointerdown', onMove as EventListener);
       zone.removeEventListener('pointerleave', onLeave);
+      document.removeEventListener('click', onTap);
       delete host.dataset.live;
       canvas.remove();
     },
