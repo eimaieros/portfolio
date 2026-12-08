@@ -13,7 +13,7 @@ import { nav, site } from '../data/site';
       {nav.map((item) => <a href={item.href}>{item.label}</a>)}
     </nav>
     <span class="status"><span class="dot" aria-hidden="true"></span>{site.availability}</span>
-    <button class="sound-toggle" type="button" aria-pressed="false" data-sound title="Ambient sound, off by default">
+    <button class="sound-toggle" type="button" aria-pressed="false" data-sound title="Sound, off by default: the page plays what it shows">
       <span class="sound-toggle__bars" aria-hidden="true"><span></span><span></span><span></span></span>Sound
     </button>
     <button class="xray-toggle" type="button" aria-pressed="false" data-xray-toggle title="Show the grid and how the page is put together">

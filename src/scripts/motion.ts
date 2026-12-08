@@ -71,16 +71,27 @@ export function startMotion({ ticker, fine }: Options): void {
    which also moves keyboard focus. */
 function anchors(lenis: Lenis) {
   document.addEventListener('click', (e) => {
-    const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a[href^="#"]');
-    if (!a || a.classList.contains('skip') || e.defaultPrevented || e.metaKey || e.ctrlKey) return;
-    const id = a.getAttribute('href')!.slice(1);
+    const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a[href*="#"]');
+    if (!a || a.classList.contains('skip') || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    // '#lab' and '/#lab' alike, as long as it points into this page: the
+    // header's links carry the path so they also work from a case page.
+    const url = new URL(a.href, location.href);
+    if (url.origin !== location.origin || url.pathname !== location.pathname) return;
+    const id = decodeURIComponent(url.hash.slice(1));
     const target = id ? document.getElementById(id) : null;
     if (!target) return;
     e.preventDefault();
+    // Lenis lands below the fixed header by itself: it reads the page's
+    // scroll-padding-top, as a native jump would. The glide flies the camera
+    // across the map on the way, longer for longer trips, within limits.
+    const distance = Math.abs(target.getBoundingClientRect().top);
     lenis.scrollTo(target, {
-      duration: 1.4,
+      duration: Math.min(2.6, Math.max(1.1, distance / 6000)),
       onComplete: () => {
         history.pushState(null, '', `#${id}`);
+        // Move focus with the view, so the next Tab starts from there; a
+        // section takes focus only with a tabindex.
+        if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
         target.focus({ preventScroll: true });
       },
     });
