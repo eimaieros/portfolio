@@ -52,25 +52,38 @@ export function startMotion({ ticker, fine }: Options): void {
   // The pinned atlas first: ScrollTrigger measures in creation order, and a
   // pin's spacer moves everything below it, so triggers further down the page
   // must be created after it to be measured with the spacer in place.
-  atlas(lenis);
-  headings();
-  blocks();
-  wordFill();
-  stack();
-  timeline();
-  paper();
-  contact();
-  marquee();
-  casePages();
-  if (fine) {
-    cursor(ticker);
-    rollLabels();
-    tilt();
-  }
-
-  document.fonts?.ready.then(() => ScrollTrigger.refresh());
-  ScrollTrigger.refresh();
+  const steps: (() => void)[] = [
+    () => atlas(lenis),
+    headings,
+    blocks,
+    wordFill,
+    stack,
+    timeline,
+    paper,
+    contact,
+    marquee,
+    casePages,
+  ];
+  if (fine) steps.push(() => cursor(ticker), rollLabels, tilt);
+  // One step per task, handing the main thread back in between, so setting
+  // all of this up never blocks a tap or a frame for long (on a slow phone
+  // the whole set at once was a single long task).
+  void (async () => {
+    for (const step of steps) {
+      step();
+      await yieldToMain();
+    }
+    ScrollTrigger.refresh();
+    document.fonts?.ready.then(() => ScrollTrigger.refresh());
+  })();
 }
+
+const yieldToMain = () =>
+  new Promise<void>((resolve) => {
+    const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+    if (s?.yield) s.yield().then(resolve);
+    else setTimeout(resolve, 0);
+  });
 
 /* In-page links glide instead of jumping. The skip link keeps its native jump,
    which also moves keyboard focus. */
