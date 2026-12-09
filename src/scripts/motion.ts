@@ -105,9 +105,29 @@ function anchors(lenis: Lenis) {
 
 /* Section headings rise line by line out of a mask as they arrive. */
 function headings() {
-  const els = document.querySelectorAll<HTMLElement>(
-    '.section-title, .stress__title, .onsale__title, .chapter__title',
-  );
+  // Section titles rise letter by letter and widen into place: the width
+  // axis of the type opens from condensed to its set width, the way the name
+  // in the hero leans under a press. Headings may carry a label, so the
+  // letters are hidden from screen readers and the heading reads whole.
+  document.querySelectorAll<HTMLElement>('.section-title').forEach((el) => {
+    if (el.closest('.scene')) return;
+    SplitText.create(el, {
+      type: 'lines,chars',
+      mask: 'lines',
+      aria: 'auto',
+      autoSplit: true,
+      onSplit: (self) =>
+        gsap.from(self.chars, {
+          yPercent: 115,
+          fontStretch: '75%',
+          duration: 1.2,
+          ease: 'expo.out',
+          stagger: 0.028,
+          scrollTrigger: { trigger: el, start: 'top 88%', toggleActions: 'play none none reverse' },
+        }),
+    });
+  });
+  const els = document.querySelectorAll<HTMLElement>('.stress__title, .onsale__title, .chapter__title');
   els.forEach((el) => {
     if (el.closest('.scene')) return;
     SplitText.create(el, {
