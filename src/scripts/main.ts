@@ -55,6 +55,14 @@ ticker.onFrame((t) => {
   checkCadence(t);
 });
 
+/* ---------- a note for whoever opens the console ---------- */
+
+console.log(
+  '%cHello, fellow developer.%c\n\nThe ground behind this page is one WebGL2 mesh, its camera moved by your scroll; framebudget (mine, open source) turns it down if your device struggles. Press X for the x-ray, or read the source: https://github.com/eimaieros/portfolio\n\nHiring? eimaieros@gmail.com',
+  'font: 700 15px/1.4 system-ui, sans-serif; color: #ff5b2e',
+  'font: 13px/1.5 ui-monospace, monospace; color: inherit',
+);
+
 /* ---------- page transitions: remember where the click was ---------- */
 
 document.addEventListener('click', (e) => {

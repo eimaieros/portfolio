@@ -3579,3 +3579,144 @@ main,
 [tabindex='-1']:focus {
   outline: none;
 }
+
+/* ---------- v6: labels that roll, covers that lean (mouse only) ---------- */
+
+.roll {
+  position: relative;
+  display: inline-grid;
+  overflow: hidden;
+  vertical-align: top;
+}
+
+.roll__line {
+  grid-area: 1 / 1;
+  white-space: pre;
+}
+
+.roll__line span {
+  display: inline-block;
+  transition: transform 0.55s var(--ease-out);
+  transition-delay: calc(var(--i) * 16ms);
+}
+
+.roll__line--copy span {
+  transform: translateY(110%);
+}
+
+.has-roll:hover .roll__line:not(.roll__line--copy) span,
+.has-roll:focus-visible .roll__line:not(.roll__line--copy) span {
+  transform: translateY(-110%);
+}
+
+.has-roll:hover .roll__line--copy span,
+.has-roll:focus-visible .roll__line--copy span {
+  transform: none;
+}
+
+.has-tilt {
+  --rx: 0deg;
+  --ry: 0deg;
+  position: relative;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  /* The lean is the transform; the atlas's own shift into place moves to
+     the separate translate property, so the two compose. */
+  .lab-card__media.has-tilt,
+  .atlas .atlas__cover.has-tilt,
+  .atlas.is-pinned .atlas__cover.has-tilt,
+  .atlas.is-pinned .is-active .atlas__cover.has-tilt {
+    transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
+    transition: transform 0.6s var(--ease-out), opacity 1s var(--ease-out), translate 1s var(--ease-out);
+  }
+
+  .atlas.is-pinned .atlas__cover.has-tilt {
+    translate: 0 1.5rem;
+  }
+
+  .atlas.is-pinned .is-active .atlas__cover.has-tilt {
+    translate: none;
+  }
+
+  .has-tilt::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 55%);
+    opacity: 0;
+    transition: opacity 0.4s var(--ease-out);
+    pointer-events: none;
+  }
+
+  .has-tilt:hover::after {
+    opacity: 1;
+  }
+}
+
+/* ---------- v6: the paper chapter ---------- */
+
+/* About and the recommendations are printed: the palette turns over (ink on
+   paper) and the ground is the same field in ink. Everything inside reads
+   its colours from these variables, so the components need no copies. The
+   accent darkens to stay above 4.5:1 as text on paper. */
+.section--paper {
+  --bg: #edebe6;
+  --bg-2: #e3e0d9;
+  --bg-3: #d9d5cc;
+  --fg: #0b0b0c;
+  --fg-2: #2e2d2b;
+  --fg-3: #5c5953;
+  --line: rgb(11 11 12 / 0.14);
+  --line-2: rgb(11 11 12 / 0.28);
+  --accent: #b5340c;
+  position: relative;
+  z-index: 1;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+.section--paper + .section--paper {
+  border-top-color: var(--line);
+}
+
+/* The sheet arrives: its own layer, scaled from a little narrower than the
+   page to the full width as the section comes up (motion.ts). The section's
+   own background starts below the sheet's rounded top, so the corners show
+   the dark page behind. */
+.section--paper-top {
+  background: none;
+  border-top: 0;
+}
+
+.section--paper-top > .wrap {
+  position: relative;
+}
+
+.paper-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: clamp(1.25rem, 3vw, 2.5rem) clamp(1.25rem, 3vw, 2.5rem) 0 0;
+  background: var(--bg);
+  transform-origin: 50% 0;
+}
+
+.paper-sheet__map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The chapter ends the way it began, with rounded corners over the dark. */
+.section--paper-end {
+  border-radius: 0 0 clamp(1.25rem, 3vw, 2.5rem) clamp(1.25rem, 3vw, 2.5rem);
+}
+
+/* The cursor rings invert over whatever is under them, so they read on paper. */
+.cursor__rings {
+  mix-blend-mode: difference;
+}

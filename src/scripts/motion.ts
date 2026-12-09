@@ -58,10 +58,15 @@ export function startMotion({ ticker, fine }: Options): void {
   wordFill();
   stack();
   timeline();
+  paper();
   contact();
   marquee();
   casePages();
-  if (fine) cursor(ticker);
+  if (fine) {
+    cursor(ticker);
+    rollLabels();
+    tilt();
+  }
 
   document.fonts?.ready.then(() => ScrollTrigger.refresh());
   ScrollTrigger.refresh();
@@ -267,7 +272,8 @@ function wordFill() {
       onSplit: (self) =>
         gsap.fromTo(
           self.words,
-          { opacity: 0.4 },
+          // On paper, ink needs a little more to clear 3:1.
+          { opacity: el.closest('.section--paper') ? 0.5 : 0.4 },
           {
             opacity: 1,
             ease: 'none',
@@ -455,4 +461,86 @@ function cursor(ticker: Ticker) {
       gsap.to(b, { x: 0, y: 0, duration: 0.9, ease: 'elastic.out(1, 0.45)', overwrite: true });
     });
   });
+}
+
+/* Link and button labels roll on hover: each letter slides up and out while
+   its copy rises in from below, one letter after the next. Only with a mouse.
+   Screen readers keep the link's own words (aria-label); the two drawn copies
+   are hidden from them. Labels a script rewrites (Add load / Stop the load)
+   are left alone. */
+function rollLabels() {
+  document.querySelectorAll<HTMLElement>('.nav a, a.btn, .contact__links a').forEach((el) => {
+    const node = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+    if (!node) return;
+    const text = node.textContent!.trim();
+    if (!el.hasAttribute('aria-label')) el.setAttribute('aria-label', el.textContent!.replace(/\s+/g, ' ').trim().replace(/\s*[↗→↓]$/, ''));
+    const line = (copy: boolean) => {
+      const l = document.createElement('span');
+      l.className = copy ? 'roll__line roll__line--copy' : 'roll__line';
+      [...text].forEach((ch, i) => {
+        const c = document.createElement('span');
+        c.textContent = ch === ' ' ? '\u00a0' : ch;
+        c.style.setProperty('--i', String(i));
+        l.append(c);
+      });
+      return l;
+    };
+    const roll = document.createElement('span');
+    roll.className = 'roll';
+    roll.setAttribute('aria-hidden', 'true');
+    roll.append(line(false), line(true));
+    // Keep the spacing the text node had around it (an icon may follow).
+    const lead = /^\s/.test(node.textContent!) ? ' ' : '';
+    const trail = /\s$/.test(node.textContent!) ? ' ' : '';
+    node.replaceWith(lead, roll, trail);
+    el.classList.add('has-roll');
+  });
+}
+
+/* Covers lean toward the pointer, a few degrees, with a soft glare where it
+   points, as if they were cards in the hand. Only with a mouse. */
+function tilt() {
+  document.querySelectorAll<HTMLElement>('.atlas__cover, .lab-card__media').forEach((el) => {
+    let raf = 0;
+    let e: PointerEvent | null = null;
+    const apply = () => {
+      raf = 0;
+      if (!e) return;
+      const r = el.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width;
+      const y = (e.clientY - r.top) / r.height;
+      el.style.setProperty('--ry', `${((x - 0.5) * 9).toFixed(2)}deg`);
+      el.style.setProperty('--rx', `${((0.5 - y) * 7).toFixed(2)}deg`);
+      el.style.setProperty('--gx', `${(x * 100).toFixed(1)}%`);
+      el.style.setProperty('--gy', `${(y * 100).toFixed(1)}%`);
+    };
+    el.classList.add('has-tilt');
+    el.addEventListener('pointermove', (ev) => {
+      e = ev;
+      if (!raf) raf = requestAnimationFrame(apply);
+    });
+    el.addEventListener('pointerleave', () => {
+      e = null;
+      el.style.setProperty('--rx', '0deg');
+      el.style.setProperty('--ry', '0deg');
+    });
+  });
+}
+
+/* The paper chapter arrives as a sheet: a little narrower than the page and
+   set down slightly, it opens to the full width as it comes up. */
+function paper() {
+  const sheet = document.querySelector<HTMLElement>('.paper-sheet');
+  if (!sheet?.parentElement) return;
+  gsap.fromTo(
+    sheet,
+    // On a phone the text runs close to the edges, so the sheet starts wider.
+    { scaleX: innerWidth < 700 ? 0.95 : 0.9, y: 48 },
+    {
+      scaleX: 1,
+      y: 0,
+      ease: 'none',
+      scrollTrigger: { trigger: sheet.parentElement, start: 'top bottom', end: 'top 30%', scrub: true },
+    },
+  );
 }

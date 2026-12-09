@@ -9,6 +9,11 @@ import Split from '../components/Split.astro';
 import { site } from '../data/site';
 import { featured, lab, archiveWork, clients } from '../data/work';
 import { intro, capabilities, path, quotes } from '../data/about';
+import { posterPaths } from '../lib/field';
+
+// The paper chapter (About, recommendations) carries the same ground, printed:
+// another stretch of the field, in ink.
+const printed = posterPaths({ ox: 1.9, oy: 1.4, step: 7 });
 
 const title = `${site.name} — ${site.role}, Lisbon`;
 ---
@@ -121,7 +126,13 @@ const title = `${site.name} — ${site.role}, Lisbon`;
     </div>
   </section>
 
-  <section class="section" id="about" aria-labelledby="about-title" data-flight="5" data-xray="section · about">
+  <section class="section section--paper section--paper-top" id="about" aria-labelledby="about-title" data-flight="5" data-xray="section · about">
+    <div class="paper-sheet" aria-hidden="true">
+      <svg class="paper-sheet__map" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" focusable="false">
+        <path d={printed.minor} fill="none" stroke="rgb(11 11 12 / 0.07)" stroke-width="1" vector-effect="non-scaling-stroke" />
+        <path d={printed.major} fill="none" stroke="rgb(11 11 12 / 0.16)" stroke-width="1.1" vector-effect="non-scaling-stroke" />
+      </svg>
+    </div>
     <div class="wrap">
       <div class="section-head">
         <h2 class="section-title" id="about-title" data-reveal>About</h2>
@@ -156,7 +167,7 @@ const title = `${site.name} — ${site.role}, Lisbon`;
     </div>
   </section>
 
-  <section class="section" id="words" aria-labelledby="words-title" data-xray="section · recommendations">
+  <section class="section section--paper section--paper-end" id="words" aria-labelledby="words-title" data-xray="section · recommendations">
     <div class="wrap">
       <div class="section-head">
         <h2 class="section-title" id="words-title" data-reveal>In other words</h2>
