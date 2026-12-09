@@ -2,7 +2,8 @@
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import { posterPaths } from '../lib/field';
-const { minor, major } = posterPaths();
+// Off the map: the same ground, with a hole where the page should have been.
+const { minor, major } = posterPaths({ peak: [0.98, 0.42, -0.42] });
 ---
 <Base title="Not found — Rodrigo Figueiredo" description="This address does not exist on rodrigofigueiredo.dev. The work, the CV and the contact details are one click away." noindex>
   <section class="hero" aria-labelledby="nf-title" style="min-height:88svh">

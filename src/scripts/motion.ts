@@ -99,6 +99,20 @@ function anchors(lenis: Lenis) {
     const target = id ? document.getElementById(id) : null;
     if (!target) return;
     e.preventDefault();
+    glideTo(target, id);
+  });
+  // The logo on the home page flies back to the start rather than reloading
+  // the page it is already on.
+  document.querySelectorAll<HTMLAnchorElement>('a.brand').forEach((a) => {
+    a.addEventListener('click', (e) => {
+      const url = new URL(a.href, location.href);
+      if (url.pathname !== location.pathname || url.hash || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      lenis.scrollTo(0, { duration: Math.min(2.6, Math.max(1.1, scrollY / 6000)) });
+    });
+  });
+
+  function glideTo(target: HTMLElement, id: string) {
     // Lenis lands below the fixed header by itself: it reads the page's
     // scroll-padding-top, as a native jump would. The glide flies the camera
     // across the map on the way, longer for longer trips, within limits.
@@ -113,7 +127,7 @@ function anchors(lenis: Lenis) {
         target.focus({ preventScroll: true });
       },
     });
-  });
+  }
 }
 
 /* Section headings rise line by line out of a mask as they arrive. */
