@@ -350,10 +350,18 @@ ol {
 }
 
 .site-header[data-scrolled='true'] {
-  background: rgb(11 11 12 / 0.78);
+  background: rgb(11 11 12 / 0.9);
   border-bottom-color: var(--line);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
+}
+
+/* A blur over a live WebGL canvas is recomputed every frame the canvas
+   changes. A desktop GPU shrugs; a phone drops frames for it. */
+@media (hover: hover) and (pointer: fine) {
+  .site-header[data-scrolled='true'] {
+    background: rgb(11 11 12 / 0.78);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    backdrop-filter: blur(14px) saturate(1.2);
+  }
 }
 
 .site-header__inner {
@@ -700,9 +708,7 @@ ol {
   padding: 0.45rem 0.7rem;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgb(11 11 12 / 0.72);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: rgb(11 11 12 / 0.86);
   font: 450 var(--step--2) / 1 var(--mono);
   color: var(--fg-3);
   text-decoration: none;
@@ -2149,15 +2155,6 @@ main:focus {
   z-index: 0;
 }
 
-.scene__shade {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(90deg, rgb(11 11 12 / 0.92) 0%, rgb(11 11 12 / 0.6) 36%, rgb(11 11 12 / 0) 66%);
-  opacity: var(--shade, 0);
-}
-
 .scene__meter {
   position: absolute;
   z-index: 2;
@@ -2171,10 +2168,8 @@ main:focus {
   border-radius: 999px;
   /* The same glass as the HUD on the other side, so the labels stay legible
      whatever the terrain draws behind them. */
-  background: rgb(11 11 12 / 0.72);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  opacity: var(--meter, 0);
+  background: rgb(11 11 12 / 0.86);
+  opacity: 0;
 }
 
 /* Text that sits on the terrain gets a soft halo of the background colour,
@@ -2751,7 +2746,15 @@ main,
 
 .world {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  /* The large viewport: on a phone the toolbars slide in and out as you
+     scroll, and a layer sized to the visible area would resize (and the
+     terrain reallocate its canvas) every time. This size never changes; the
+     toolbar simply covers its bottom edge. */
+  height: 100vh;
+  height: 100lvh;
   z-index: 0;
   pointer-events: none;
 }
@@ -2766,16 +2769,19 @@ main,
 .world__dim {
   position: absolute;
   inset: 0;
+  /* Their opacity follows the scroll every frame: on their own layers that is
+     a compositor change, not a repaint of the screen. */
+  will-change: opacity;
 }
 
 .world__shade {
   background: linear-gradient(90deg, rgb(11 11 12 / 0.92) 0%, rgb(11 11 12 / 0.6) 36%, rgb(11 11 12 / 0) 66%);
-  opacity: var(--shade, 0);
+  opacity: 0;
 }
 
 .world__dim {
   background: var(--bg);
-  opacity: var(--dim, 0);
+  opacity: 0;
 }
 
 @media (max-width: 760px) {
@@ -2802,9 +2808,7 @@ main,
   padding: 0.35rem 0.6rem;
   border: 1px solid var(--line-2);
   border-radius: 999px;
-  background: rgb(11 11 12 / 0.72);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: rgb(11 11 12 / 0.86);
   font: 450 var(--step--2) / 1 var(--mono);
   color: var(--fg);
   white-space: nowrap;
@@ -3490,8 +3494,6 @@ main,
   border: 1px solid var(--line-2);
   border-radius: 0.85rem;
   background: rgb(11 11 12 / 0.88);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
   font: 450 var(--step--1) / 1.4 var(--sans);
   color: var(--fg);
   opacity: 0;

@@ -430,35 +430,49 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
 
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
-  let indexCount = 0;
-  let indexType: number = gl.UNSIGNED_SHORT;
-  const vbo = gl.createBuffer();
-  const ibo = gl.createBuffer();
-  const upload = (step: number) => {
+  // One mesh per density, each in its own vertex array, built once and kept.
+  // A tier change then switches meshes instead of rebuilding one, which on a
+  // phone is the difference between a clean change and a visible hitch.
+  interface Mesh {
+    vao: WebGLVertexArrayObject;
+    buffers: WebGLBuffer[];
+    count: number;
+    type: number;
+  }
+  const meshes = new Map<number, Mesh>();
+  const meshFor = (step: number): Mesh => {
+    const cached = meshes.get(step);
+    if (cached) return cached;
     const { verts, idx } = grid(step);
-    indexType = idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+    const vao = gl.createVertexArray()!;
+    gl.bindVertexArray(vao);
+    const vbo = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
     gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const ibo = gl.createBuffer()!;
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
-    indexCount = idx.length;
+    gl.bindVertexArray(null);
+    const mesh = { vao, buffers: [vbo, ibo], count: idx.length, type: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+    meshes.set(step, mesh);
+    return mesh;
   };
+  const STEPS = { full: 0.013, reduced: 0.011, minimal: 0.02 } as const;
+  let mesh: Mesh | null = null;
 
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(0.043, 0.043, 0.047, 1);
   host.append(canvas);
 
   let tier: Tier = 'full';
-  let meshStep = 0;
   let scale = 1;
   let width = 1;
   let height = 1;
   let visible = true;
   let firstFrame = true;
   let time = 0;
-  let activeUntil = 0;
   let lastDraw = -1e9;
   let progress = 0;
   let shown = 0;
@@ -474,23 +488,28 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
   // The camera leans a few degrees toward a mouse, or with a phone's tilt.
   const lean = { x: 0, y: 0, tx: 0, ty: 0 };
 
+  let hostRect = host.getBoundingClientRect();
   const resize = () => {
-    const rect = host.getBoundingClientRect();
+    const rect = (hostRect = host.getBoundingClientRect());
     const dprCap = tier === 'full' ? 1.25 : 1;
-    scale = Math.min(window.devicePixelRatio || 1, dprCap) * (tier === 'reduced' ? 0.75 : 1);
-    width = Math.max(1, Math.round(rect.width * scale));
-    height = Math.max(1, Math.round(rect.height * scale));
-    canvas.width = width;
-    canvas.height = height;
-    gl.viewport(0, 0, width, height);
+    // Minimal still draws, just much less: lite, low resolution, coarse mesh.
+    // A frozen picture reads as a broken page; a softer moving one does not.
+    scale = Math.min(window.devicePixelRatio || 1, dprCap) * (tier === 'reduced' ? 0.75 : tier === 'minimal' ? 0.55 : 1);
+    const w = Math.max(1, Math.round(rect.width * scale));
+    const h = Math.max(1, Math.round(rect.height * scale));
     way = waypoints(rect.width / Math.max(1, rect.height));
-    // Lite interpolates the level between vertices, so it gets the finer mesh:
-    // vertices are cheap, and flat ground needs them to keep its curves.
-    const step = tier === 'full' ? 0.013 : 0.011;
-    if (step !== meshStep) {
-      meshStep = step;
-      upload(step);
+    // Setting canvas.width reallocates the drawing buffer even when the size
+    // is the same, which is a visible hitch on a phone; only do it on change.
+    if (w !== width || h !== height) {
+      width = w;
+      height = h;
+      canvas.width = width;
+      canvas.height = height;
+      gl.viewport(0, 0, width, height);
     }
+    // Lite interpolates the level between vertices, so reduced gets the finer
+    // mesh: vertices are cheap, and flat ground needs them to keep its curves.
+    mesh = meshFor(STEPS[tier]);
     firstFrame = true;
     wake();
   };
@@ -535,7 +554,6 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     ripple.x = g[0];
     ripple.y = g[1];
     ripple.start = performance.now();
-    activeUntil = ripple.start + 1600;
     document.dispatchEvent(new CustomEvent('terrain:ripple'));
     wake();
   };
@@ -549,7 +567,6 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
       lean.ty = 0.45 * ((e.clientY / Math.max(1, innerHeight)) * 2 - 1);
     }
     aim();
-    activeUntil = performance.now() + 1600;
     wake();
   };
   const onLeave = () => {
@@ -561,16 +578,8 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
 
   const draw = (dt: number) => {
     if (!visible) return false;
-    // At minimal nothing is drawn, but on a desktop frames keep coming so
-    // framebudget can see the headroom and climb back; a loop that stops cannot
-    // recover. A phone that got here stays on the poster and rests.
-    if (tier === 'minimal') return !coarse;
 
     const now = performance.now();
-    // A phone rests the drift when nobody has touched or scrolled for a
-    // moment, to save battery, except on the opening screen: the first
-    // thing anyone sees is a map that is alive.
-    const idle = coarse && now > activeUntil && progress > 0.15;
     const k = 1 - Math.exp(-dt * 7);
     pointer.x += (pointer.tx - pointer.x) * k;
     pointer.y += (pointer.ty - pointer.y) * k;
@@ -599,13 +608,16 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
       Math.abs(lean.tx - lean.x) > 0.002 ||
       Math.abs(lean.ty - lean.y) > 0.002 ||
       focus.some((f, i) => Math.abs(f - (focusTarget === i ? 1 : 0)) > 0.003);
-    if (!idle) time += dt * 0.55;
+    // The ground never stops drifting while it is on screen: a map that
+    // freezes when you stop scrolling reads as a page that hung.
+    time += dt * 0.55;
 
     // Paced by time, not by the display: about 60 draws a second while
-    // something moves and 30 when only the drift does, so a 120 or 240 Hz
-    // screen does not draw the same landscape two or four times as often.
+    // something moves and 30 when only the drift does (25 on a phone, which
+    // has a battery to think of), so a 120 or 240 Hz screen does not draw the
+    // same landscape two or four times as often.
     const calm = !moving && pointer.target === 0 && !firstFrame;
-    if (now - lastDraw < (calm ? 28 : 13)) return !idle || moving;
+    if (now - lastDraw < (calm ? (coarse ? 40 : 28) : 13)) return true;
     lastDraw = now;
 
     const aspect = width / height;
@@ -632,7 +644,8 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     gl.uniform4fv(loc.peaks, peakData);
     if (onPeaks) {
       // Where each peak's summit lands on screen, for the labels in the page.
-      const rect = host.getBoundingClientRect();
+      // The host is fixed, so its box is measured on resize, not per frame.
+      const rect = hostRect;
       for (let i = 0; i < 4; i++) {
         const [px, pz] = PEAKS[i];
         const py = (groundHeight(px, pz, time) + peakData[i * 4 + 2] - 0.38) * cam.lift + 0.05;
@@ -654,13 +667,22 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     gl.uniform1f(loc.line, 0.62 * scale);
     gl.uniform2f(loc.fog, cam.dist * 1.6, cam.dist * 3.2);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.drawElements(gl.TRIANGLES, indexCount, indexType, 0);
+    if (!mesh) return true;
+    gl.bindVertexArray(mesh.vao);
+    gl.drawElements(gl.TRIANGLES, mesh.count, mesh.type, 0);
 
     if (firstFrame) {
       firstFrame = false;
-      host.dataset.live = 'true';
+      if (!host.dataset.live) {
+        host.dataset.live = 'true';
+        // Build the other densities while the page is idle, so a later tier
+        // change has its mesh ready.
+        const later = () => (['reduced', 'full', 'minimal'] as const).forEach((t) => meshFor(STEPS[t]));
+        if ('requestIdleCallback' in window) requestIdleCallback(later, { timeout: 4000 });
+        else setTimeout(later, 1500);
+      }
     }
-    return !idle || moving;
+    return true;
   };
 
   const subscription = ticker.add((dt) => draw(dt));
@@ -692,22 +714,15 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     setTier(next) {
       if (next === tier) return;
       tier = next;
-      if (tier === 'minimal') {
-        // Hand the stage back to the poster rather than leave a cleared canvas.
-        delete host.dataset.live;
-        return;
-      }
       resize();
     },
     setFlight(t) {
       progress = clamp(t, 0, FLIGHT_END);
-      if (coarse) activeUntil = performance.now() + 1200;
       wake();
     },
     setFocus(index) {
       if (index === focusTarget) return;
       focusTarget = index;
-      activeUntil = performance.now() + 1600;
       wake();
     },
     onPeaks(cb) {
@@ -716,7 +731,6 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
     lean(x, y) {
       lean.tx = clamp(x, -1, 1);
       lean.ty = clamp(y, -1, 1);
-      activeUntil = performance.now() + 1200;
       wake();
     },
     destroy() {
@@ -727,6 +741,11 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
       zone.removeEventListener('pointerdown', onMove as EventListener);
       zone.removeEventListener('pointerleave', onLeave);
       document.removeEventListener('click', onTap);
+      for (const m of meshes.values()) {
+        gl.deleteVertexArray(m.vao);
+        m.buffers.forEach((b) => gl.deleteBuffer(b));
+      }
+      meshes.clear();
       delete host.dataset.live;
       canvas.remove();
     },

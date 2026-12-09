@@ -243,6 +243,9 @@ export function startStress(root: HTMLElement, host: StressHost): void {
     host.hold(null);
   };
 
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  let fieldDt = 0;
+  let lastField = 0;
   const sub = host.ticker.add((dt, t) => {
     if (!visible && !active) {
       lastT = 0;
@@ -261,7 +264,17 @@ export function startStress(root: HTMLElement, host: StressHost): void {
     lastT = t;
     const tier = lab.tier as Tier;
     time += dt;
-    drawField(tier, false, dt);
+    // At rest on a phone (no load running) the field draws thirty times a
+    // second instead of every frame: it is the demo's idle state, and the
+    // trails scale with the time between draws, so it looks the same. Frames
+    // are still measured every frame (above).
+    fieldDt += dt;
+    const drawNow = active || !coarse || now - lastField >= 32;
+    if (drawNow) {
+      drawField(tier, false, fieldDt);
+      fieldDt = 0;
+      lastField = now;
+    }
 
     // The load: work proportional to what this tier draws.
     if (active) {
@@ -279,8 +292,10 @@ export function startStress(root: HTMLElement, host: StressHost): void {
       if (p95El) p95El.textContent = r.samples >= 10 ? `${r.p95Ms.toFixed(1)} ms` : '—';
       if (active) document.dispatchEvent(new CustomEvent('sound:stress', { detail: { active, p95: r.p95Ms } }));
     }
-    drawFrames();
-    drawTiers();
+    if (drawNow) {
+      drawFrames();
+      drawTiers();
+    }
 
     // Hand the HUD back once the experiment has climbed back to full.
     if (holding && !active && (tier === 'full' || !visible)) release();

@@ -13,16 +13,46 @@ const ticker = createTicker();
 const fb = new FrameBudget({
   target: 60,
   onTierChange: (tier: Tier) => {
+    // Measure the new tier on its own frames. Without this the sliding
+    // window still holds the frames that caused the drop, and the controller
+    // drops a second tier on evidence from the first: full straight to
+    // minimal, when one step was enough.
+    fbx.sampler.clear();
+    fbx.controller.forget();
     field?.setTier(tier);
     renderHud();
   },
 });
+// framebudget keeps its sampler and controller public; the page reaches in
+// for two things the defaults get wrong here (see onTierChange and below).
+const fbx = fb as unknown as {
+  sampler: { clear(): void; ready: boolean; percentile(p: number): number };
+  controller: { forget(): void };
+  budgetMs: number;
+  dropMs: number;
+};
+// A display or a battery saver that caps the page at 30 fps (an iPhone in
+// Low Power Mode) delivers every frame at 33 ms. Against a 60 fps budget each
+// one reads as dropped and the controller degrades a page that is running
+// as fast as it is allowed to. So: if even the fastest tenth of recent frames
+// is slow, that is the display's cadence, not jank, and a frame only counts
+// as dropped when it misses that cadence.
+let cadenceAt = 0;
+const checkCadence = (t: number) => {
+  if (t - cadenceAt < 1000 || !fbx.sampler.ready) return;
+  cadenceAt = t;
+  const fastest = fbx.sampler.percentile(0.1);
+  const drop = fastest > 26 ? fastest * 1.5 : fbx.budgetMs * 1.5;
+  if (Math.abs(drop - fbx.dropMs) > 1) fbx.dropMs = drop;
+};
 // The stress test can borrow the HUD for its own budget; while it does, the
 // page's budget is paused so the deliberate load does not count against it.
 let hudBudget: Pick<FrameBudget, 'report'> = fb;
 let fbPaused = false;
 ticker.onFrame((t) => {
-  if (!fbPaused) fb.frame(t);
+  if (fbPaused) return;
+  fb.frame(t);
+  checkCadence(t);
 });
 
 /* ---------- page transitions: remember where the click was ---------- */
@@ -235,22 +265,37 @@ const dimAt = (t: number) => {
   return DIM[k] + (DIM[k + 1] - DIM[k]) * smooth(0, 1, t - k);
 };
 
+// The scroll writes four numbers per frame. They go straight onto the
+// elements that use them, and only when they change: a custom property set on
+// an ancestor makes the browser recompute the style of everything under it,
+// every frame, which a phone feels.
+const worldShade = world?.querySelector<HTMLElement>('.world__shade') ?? null;
+const worldDim = world?.querySelector<HTMLElement>('.world__dim') ?? null;
+const meterBox = scene?.querySelector<HTMLElement>('.scene__meter') ?? null;
+const meterBar = scene?.querySelector<HTMLElement>('.scene__bar span') ?? null;
+const written = new Map<object, string>();
+const write = (el: HTMLElement | null, prop: 'opacity' | 'transform', value: string) => {
+  if (!el || written.get(el) === value) return;
+  written.set(el, value);
+  el.style[prop] = value;
+};
+let meterWord = '';
+
 function updateFlight() {
   flightQueued = false;
   const t = flightAt(scrollY);
   flight = t;
   field?.setFlight(t);
   const s = clamp01(t);
-  if (world) {
-    world.style.setProperty('--shade', (smooth(0.05, 0.18, s) * (1 - smooth(1, 1.4, t))).toFixed(3));
-    world.style.setProperty('--dim', dimAt(t).toFixed(3));
+  write(worldShade, 'opacity', (smooth(0.05, 0.18, s) * (1 - smooth(1, 1.4, t))).toFixed(3));
+  write(worldDim, 'opacity', dimAt(t).toFixed(3));
+  write(meterBox, 'opacity', (smooth(0.1, 0.18, s) * (1 - smooth(0.94, 1, t))).toFixed(3));
+  write(meterBar, 'transform', `scaleX(${(smooth(0.38, 0.68, s) * (1 - 0.4 * smooth(0.78, 1, s)) + 0.04).toFixed(3)})`);
+  const word = s < 0.38 ? 'quiet' : s < 0.58 ? 'rising' : s < 0.78 ? 'peak' : 'holding';
+  if (meterLabel && word !== meterWord) {
+    meterWord = word;
+    meterLabel.textContent = word;
   }
-  if (scene) {
-    scene.style.setProperty('--meter', (smooth(0.1, 0.18, s) * (1 - smooth(0.94, 1, t))).toFixed(3));
-    scene.style.setProperty('--load', (smooth(0.38, 0.68, s) * (1 - 0.4 * smooth(0.78, 1, s)) + 0.04).toFixed(3));
-    if (meterLabel) meterLabel.textContent = s < 0.38 ? 'quiet' : s < 0.58 ? 'rising' : s < 0.78 ? 'peak' : 'holding';
-  }
-  document.documentElement.style.setProperty('--flight', t.toFixed(4));
 }
 
 const queueFlight = () => {
@@ -293,13 +338,26 @@ if (fieldHost && !reducedMotion.matches) {
       field?.setFlight(flight);
       if (marks.length) {
         // Labels ride on the summits of the case peaks.
+        // Nothing is written that has not changed: an attribute set to the
+        // value it already has still costs the browser a style check, sixty
+        // times a second.
+        const shownMarks = marks.map(() => '');
+        const placed = marks.map(() => '');
         field?.onPeaks((points) => {
           points.forEach((p, i) => {
             const mark = marks[i];
             if (!mark) return;
-            mark.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
             // Labels belong to the work: they show while the cases are on screen.
-            mark.dataset.on = String(p.on && flight > 1.6 && flight < 3.05);
+            const on = String(p.on && flight > 1.6 && flight < 3.05);
+            if (on !== shownMarks[i]) {
+              shownMarks[i] = on;
+              mark.dataset.on = on;
+            }
+            const at = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
+            if (at !== placed[i]) {
+              placed[i] = at;
+              mark.style.transform = at;
+            }
           });
         });
       }

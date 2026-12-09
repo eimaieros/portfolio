@@ -58,9 +58,12 @@ export function startKinetic(root: HTMLElement, ticker: Ticker, coarse = false):
   // Values are quantised before they are written: every distinct pair of
   // axis values is a new glyph outline to rasterise at display size, so
   // fewer distinct pairs means more glyph cache hits and cheaper frames.
+  // A phone, where the press runs during scrolling, gets coarser steps still.
+  const stepW = coarse ? 3 : 1;
+  const stepG = coarse ? 25 : 10;
   const write = (l: Letter, w: number, g: number) => {
-    const qw = Math.round(w);
-    const qg = Math.round(g / 10) * 10;
+    const qw = Math.round(w / stepW) * stepW;
+    const qg = Math.round(g / stepG) * stepG;
     if (qw === l.qw && qg === l.qg) return;
     l.qw = qw;
     l.qg = qg;
