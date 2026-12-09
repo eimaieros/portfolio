@@ -12,3 +12,6 @@ Thumbs.db
 .env
 .env.*
 .lighthouseci/
+
+# reel recordings (tools/reels)
+.reels/
