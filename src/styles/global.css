@@ -2835,21 +2835,59 @@ main,
   opacity: 1;
 }
 
-/* First visit only (set in the head): the contour lines draw themselves while
-   the page settles in. The name is visible from the first frame. */
-@media (min-width: 900px) {
-  .intro .world .hero__field path {
-    stroke-dasharray: 2400;
-    stroke-dashoffset: 2400;
-    animation: draw 2.6s var(--ease-out) 0.1s forwards;
+/* First visit only (set in the head): a survey line sweeps down the screen
+   and the map appears behind it, as if the ground were being measured; the
+   name rises through it. Both are a clip and a transform, which the
+   compositor animates on its own, so a phone runs it as smoothly as a
+   desktop. The live terrain waits for the sweep to finish (main.ts). */
+.world__scan {
+  position: absolute;
+  top: -26vh;
+  left: 0;
+  width: 100%;
+  height: 26vh;
+  background: linear-gradient(to bottom, rgb(255 91 46 / 0) 0%, rgb(255 91 46 / 0.07) 70%, rgb(255 91 46 / 0.22) 96%, rgb(255 140 100 / 0.95) 99.4%, rgb(255 91 46 / 0) 100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Two animations: the move shares the clip's single easing curve, so the
+   line stays exactly on the edge of the reveal; the fade has its own. */
+.intro .world__scan {
+  animation:
+    scan-move 1.6s cubic-bezier(0.6, 0.05, 0.3, 1) 0.15s both,
+    scan-fade 1.6s linear 0.15s both;
+}
+
+.intro .world .hero__field svg {
+  animation: survey 1.6s cubic-bezier(0.6, 0.05, 0.3, 1) 0.15s both;
+}
+
+@keyframes survey {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
   }
 }
 
-/* On a phone, drawing thousands of segments is too much paint: the map rises
-   into place instead. */
-@media (max-width: 899px) {
-  .intro .world .hero__field svg {
-    animation: surface 1.8s var(--ease-out) both;
+@keyframes scan-move {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100vh);
+  }
+}
+
+@keyframes scan-fade {
+  0%,
+  84% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }
 
@@ -3210,7 +3248,8 @@ main,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .intro .world .hero__field path,
+  .intro .world .hero__field svg,
+  .intro .world__scan,
   .intro .site-header,
   .intro .hero__top,
   .intro .hero__bottom,

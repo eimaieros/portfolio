@@ -1,7 +1,8 @@
 ---
 /**
  * The ground behind the whole home page: the contour poster (drawn at build
- * time) until the WebGL terrain takes over, a shade for the introduction, a
+ * time) until the WebGL terrain takes over, the survey line that reveals it
+ * on a first visit, a shade for the introduction, a
  * dimmer for the stretches with text to read, and the labels that ride on the
  * case peaks. The scroll position moves the camera (src/scripts/main.ts).
  */
@@ -18,6 +19,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
       <path class="poster__major" d={major} fill="none" stroke="rgb(237 235 230 / 0.36)" stroke-width="1.25" vector-effect="non-scaling-stroke" />
     </svg>
   </div>
+  <div class="world__scan"></div>
   <div class="world__shade"></div>
   <div class="world__dim"></div>
   <ol class="world__marks">

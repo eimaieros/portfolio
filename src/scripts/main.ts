@@ -328,8 +328,16 @@ if (fieldHost && !reducedMotion.matches) {
   // first load free of GPU work.
   const events = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'] as const;
   let begun = false;
+  // On a first visit the survey line reveals the map (CSS); the live terrain
+  // takes over once it has finished, not halfway through it.
+  const introUntil = root.classList.contains('intro') ? performance.now() + 1850 : 0;
   const begin = () => {
     if (begun) return;
+    const wait = introUntil - performance.now();
+    if (wait > 0) {
+      setTimeout(begin, wait);
+      return;
+    }
     begun = true;
     events.forEach((ev) => removeEventListener(ev, begin));
     import('./terrain').then(({ startTerrain }) => {
@@ -369,11 +377,8 @@ if (fieldHost && !reducedMotion.matches) {
     // touch may be a while coming: once the page is idle, start anyway, so
     // the opening map is already drifting when the intro ends.
     if (!finePointer.matches) {
-      const idle = () =>
-        'requestIdleCallback' in window ? requestIdleCallback(begin, { timeout: 2500 }) : setTimeout(begin, 300);
-      // On a first visit the map surfaces in the intro (CSS) first; the live
-      // terrain takes over once that has settled, not halfway through it.
-      setTimeout(idle, root.classList.contains('intro') ? 1900 : 0);
+      if ('requestIdleCallback' in window) requestIdleCallback(begin, { timeout: 2500 });
+      else setTimeout(begin, 300);
     }
   };
   if (document.readyState === 'complete') arm();
