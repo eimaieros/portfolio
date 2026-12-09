@@ -348,6 +348,24 @@ if (fieldHost && !reducedMotion.matches) {
     }
     begun = true;
     events.forEach((ev) => removeEventListener(ev, begin));
+    start();
+  };
+  // A phone can take the GPU back from a background tab (iOS does it often);
+  // the canvas is lost and the poster shows. Start again once the page is
+  // in front, a few times at most, rather than leave a frozen map for good.
+  let restarts = 0;
+  fieldHost.addEventListener('terrain:lost', () => {
+    field = null;
+    if (restarts++ >= 3) return;
+    const again = () => {
+      if (document.hidden) return;
+      document.removeEventListener('visibilitychange', again);
+      setTimeout(start, 400);
+    };
+    if (document.hidden) document.addEventListener('visibilitychange', again);
+    else again();
+  });
+  const start = () => {
     import('./terrain').then(({ startTerrain }) => {
       field = startTerrain(fieldHost, ticker, !finePointer.matches);
       field?.setTier(fb.report().tier as Tier);

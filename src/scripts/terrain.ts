@@ -706,6 +706,8 @@ export function startTerrain(host: HTMLElement, ticker: Ticker, coarse: boolean)
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     handle.destroy();
+    // The page decides whether to start a fresh terrain (main.ts).
+    host.dispatchEvent(new CustomEvent('terrain:lost'));
   });
 
   resize();
