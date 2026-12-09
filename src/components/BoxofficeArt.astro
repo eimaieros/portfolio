@@ -5,7 +5,7 @@ interface Props {
 }
 const { title = 'boxoffice: ticket 501 of 500, refused' } = Astro.props;
 ---
-<svg viewBox="0 0 1600 1000" role="img" aria-label={title} preserveAspectRatio="xMidYMid slice" class="box-art">
+<svg viewBox="0 0 1600 1000" role="img" aria-label={title} preserveAspectRatio="xMidYMid slice" class="box-art" data-boxart>
   <defs>
     <pattern id="bx-grid" width="40" height="40" patternUnits="userSpaceOnUse">
       <path d="M40 0H0V40" fill="none" stroke="rgba(237,235,230,0.06)" stroke-width="1" />
@@ -20,6 +20,7 @@ const { title = 'boxoffice: ticket 501 of 500, refused' } = Astro.props;
   </defs>
   <rect width="1600" height="1000" fill="#121214" />
   <rect width="1600" height="1000" fill="url(#bx-grid)" />
+  <g class="box-art__ticket">
   <g mask="url(#bx-ticket)">
     <rect x="250" y="230" width="1100" height="540" fill="#edebe6" />
     <rect x="1010" y="230" width="340" height="540" fill="#e2dfd8" />
@@ -30,11 +31,14 @@ const { title = 'boxoffice: ticket 501 of 500, refused' } = Astro.props;
     <text x="320" y="720" fill="#555">CHECK (held &lt;= capacity - sold)</text>
     <text x="1060" y="315">TICKET</text>
   </g>
-  <text x="330" y="598" fill="#111" font-family="Mona Sans, Arial, sans-serif" font-size="285" font-weight="800" letter-spacing="-12" style="font-stretch:118%">500</text>
+  <text x="330" y="598" fill="#111" font-family="Mona Sans, Arial, sans-serif" font-size="285" font-weight="800" letter-spacing="-12" style="font-stretch:118%;font-variant-numeric:tabular-nums" data-count>500</text>
   <text x="342" y="660" fill="#111" font-family="Mona Sans, Arial, sans-serif" font-size="44" font-weight="600" style="font-stretch:110%">of 500 sold</text>
-  <text x="1056" y="470" fill="#111" font-family="Mona Sans, Arial, sans-serif" font-size="150" font-weight="800" letter-spacing="-6" style="font-stretch:110%">501</text>
-  <g transform="rotate(-14 1180 575)">
-    <rect x="1040" y="530" width="280" height="92" rx="10" fill="none" stroke="#ff5b2e" stroke-width="8" />
-    <text x="1180" y="594" text-anchor="middle" fill="#ff5b2e" font-family="JetBrains Mono, monospace" font-size="46" font-weight="700" letter-spacing="4">REFUSED</text>
+  <text x="1056" y="470" fill="#111" font-family="Mona Sans, Arial, sans-serif" font-size="150" font-weight="800" letter-spacing="-6" style="font-stretch:110%" class="box-art__next">501</text>
+  <g class="box-art__stamp">
+    <g transform="rotate(-14 1180 575)">
+      <rect x="1040" y="530" width="280" height="92" rx="10" fill="none" stroke="#ff5b2e" stroke-width="8" />
+      <text x="1180" y="594" text-anchor="middle" fill="#ff5b2e" font-family="JetBrains Mono, monospace" font-size="46" font-weight="700" letter-spacing="4">REFUSED</text>
+    </g>
+  </g>
   </g>
 </svg>

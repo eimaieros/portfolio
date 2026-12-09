@@ -28,7 +28,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 <div class="work-preview" data-work-preview aria-hidden="true">
   {items.map((item) => (
     <div class="work-preview__img" data-slug={item.slug}>
-      <CaseCover item={item} widths={[640, 900]} sizes="28rem" style="width:100%;height:100%;object-fit:cover" />
+      <CaseCover item={item} widths={[640, 900]} sizes="28rem" style="width:100%;height:100%;object-fit:cover" reel="preview" />
     </div>
   ))}
 </div>

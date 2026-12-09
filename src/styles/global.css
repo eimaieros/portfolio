@@ -3716,3 +3716,167 @@ main,
 .cursor__rings {
   mix-blend-mode: difference;
 }
+
+/* ---------- v7: project reels ---------- */
+
+/* A screen recording laid over the cover (reels.ts). It stays invisible until
+   it is actually playing, from the frame the cover shows. */
+.atlas__cover {
+  position: relative;
+}
+
+.reel {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.7s var(--ease-out), transform 1.2s var(--ease-out);
+}
+
+.reel.is-on {
+  opacity: 1;
+}
+
+.atlas__panel:hover .atlas__cover .reel,
+.atlas__panel:focus-within .atlas__cover .reel {
+  transform: scale(1.05);
+}
+
+.lab-card:hover .lab-card__media .reel {
+  transform: scale(1.04);
+}
+
+.reel-toggle {
+  position: absolute;
+  right: 0.7rem;
+  bottom: 0.7rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(11 11 12 / 0.6);
+  color: #edebe6;
+  cursor: pointer;
+  animation: reel-toggle-in 0.5s var(--ease-out) 0.2s both;
+  transition: background 0.3s;
+}
+
+.reel-toggle[hidden] {
+  display: none;
+}
+
+.case-cover .reel-toggle {
+  right: 1rem;
+  bottom: 1rem;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.atlas.is-sticky .reel-toggle {
+  right: 0.45rem;
+  bottom: 0.45rem;
+  width: 2rem;
+  height: 2rem;
+}
+
+.reel-toggle:hover {
+  background: rgb(11 11 12 / 0.85);
+}
+
+.reel-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.reel-toggle svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.reel-toggle__track,
+.reel-toggle__ring {
+  fill: none;
+  stroke-width: 2;
+}
+
+.reel-toggle__track {
+  stroke: rgb(237 235 230 / 0.2);
+}
+
+.reel-toggle__ring {
+  stroke: var(--accent);
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+  transition: stroke-dashoffset 0.3s linear;
+}
+
+.reel-toggle__pause,
+.reel-toggle__play {
+  fill: currentColor;
+}
+
+.reel-toggle[data-state='paused'] .reel-toggle__pause,
+.reel-toggle:not([data-state='paused']) .reel-toggle__play {
+  display: none;
+}
+
+@keyframes reel-toggle-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+/* The boxoffice cover acts out its point (boxart.ts): the count runs to 500,
+   ticket 501 arrives and is stamped REFUSED. */
+.box-art.is-armed .box-art__next,
+.box-art.is-armed .box-art__stamp {
+  opacity: 0;
+}
+
+.box-art.is-armed .box-art__next {
+  transform: translateY(24px);
+  transition: opacity 0.35s var(--ease-out), transform 0.5s var(--ease-out);
+}
+
+.box-art.is-armed .box-art__stamp {
+  transform: scale(1.9);
+  transform-box: view-box;
+  transform-origin: 1180px 575px;
+}
+
+.box-art.is-next .box-art__next {
+  opacity: 1;
+  transform: none;
+}
+
+.box-art.is-stamped .box-art__stamp {
+  opacity: 1;
+  transform: none;
+  transition: transform 0.32s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.12s linear;
+}
+
+.box-art.is-stamped .box-art__ticket {
+  animation: box-art-thud 0.38s 0.2s var(--ease-out);
+}
+
+@keyframes box-art-thud {
+  30% {
+    transform: translate(-7px, 3px);
+  }
+  60% {
+    transform: translate(5px, -2px);
+  }
+}

@@ -553,6 +553,20 @@ if (shots.length && 'gpu' in navigator && finePointer.matches && !reducedMotion.
   else setTimeout(go, 1200);
 }
 
+/* ---------- project reels ---------- */
+
+// Screen recordings over the case covers (reels.ts). They start after the
+// page has loaded, and only where motion and data allow.
+if (document.querySelector('video[data-reel]')) {
+  const startReels = () => import('./reels').then(({ startReels }) => startReels());
+  if (document.readyState === 'complete') void startReels();
+  else addEventListener('load', () => void startReels(), { once: true });
+}
+
+/* ---------- boxoffice cover ---------- */
+
+if (document.querySelector('svg[data-boxart]')) void import('./boxart').then(({ startBoxArt }) => startBoxArt());
+
 /* ---------- copy email ---------- */
 
 document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => {

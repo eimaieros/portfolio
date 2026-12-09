@@ -7,16 +7,27 @@ import rir03 from '../assets/work/rock-in-rio-lisboa/03-premium.webp';
 import rir04 from '../assets/work/rock-in-rio-lisboa/04-onde-ficar.webp';
 import rir05 from '../assets/work/rock-in-rio-lisboa/05-patrocinadores.webp';
 import rir06 from '../assets/work/rock-in-rio-lisboa/06-mundo-melhor.webp';
+import rirReelM from '../assets/work/rock-in-rio-lisboa/reel-1280.mp4?url';
+import rirReelL from '../assets/work/rock-in-rio-lisboa/reel-1600.mp4?url';
+import cadCover from '../assets/work/cadence/cover.webp';
+import cadReelM from '../assets/work/cadence/reel-1280.mp4?url';
+import cadReelL from '../assets/work/cadence/reel-1600.mp4?url';
 import cadInterview from '../assets/work/cadence/interview.webp';
 import cadStart from '../assets/work/cadence/start.webp';
 import cadScore from '../assets/work/cadence/score.webp';
 import nhcsCover from '../assets/work/nhcs/cover.webp';
+import nhcsReelM from '../assets/work/nhcs/reel-1280.mp4?url';
+import nhcsReelL from '../assets/work/nhcs/reel-1600.mp4?url';
 import nhcsPhase1 from '../assets/work/nhcs/screen-phase1.webp';
 import nhcsPhase2 from '../assets/work/nhcs/screen-phase2.webp';
 import nhcsSearch from '../assets/work/nhcs/screen-tab1.webp';
 import nhcsChat from '../assets/work/nhcs/screen-tab3.webp';
 import fbCover from '../assets/work/framebudget/cover.webp';
+import fbReelM from '../assets/work/framebudget/reel-1280.mp4?url';
+import fbReelL from '../assets/work/framebudget/reel-1600.mp4?url';
 import glazeCover from '../assets/work/glaze/cover.webp';
+import glazeReelM from '../assets/work/glaze/reel-1280.mp4?url';
+import glazeReelL from '../assets/work/glaze/reel-1600.mp4?url';
 
 export type Kind = 'Client' | 'Personal' | 'Open source';
 
@@ -47,6 +58,11 @@ export interface Case {
   meta: { label: string; value: string }[];
   links: { label: string; href: string; external?: boolean }[];
   cover?: { src: ImageMetadata; alt: string };
+  /**
+   * A screen recording of the project, 16:10 like the cover. The cover is the
+   * frame at `at` seconds, so the video can take over without a visible cut.
+   */
+  reel?: { m: string; l: string; at: number };
   /** Drawn covers for projects that have no screens to show. */
   art?: 'boxoffice';
   numbers?: { value: string; label: string }[];
@@ -76,7 +92,8 @@ export const cases: Case[] = [
       { label: 'Scale', value: '1.9M users · 18M events' },
     ],
     links: [{ label: 'See the 2026 site (archived)', href: archive, external: true }],
-    cover: { src: rirCover, alt: 'Homepage of the Rock in Rio Lisboa 2026 website' },
+    cover: { src: rirCover, alt: 'Homepage of the Rock in Rio Lisboa 2026 website in a browser window, with the livestream banner' },
+    reel: { m: rirReelM, l: rirReelL, at: 1.4 },
     numbers: [
       { value: '1.9M', label: 'users in six months' },
       { value: '18M', label: 'tracked events' },
@@ -159,7 +176,8 @@ export const cases: Case[] = [
       { label: 'cadence on GitHub', href: 'https://github.com/eimaieros/cadence', external: true },
       { label: 'cadence-mcp on GitHub', href: 'https://github.com/eimaieros/cadence-mcp', external: true },
     ],
-    cover: { src: cadInterview, alt: 'cadence interview screen: the interviewer quotes the candidate’s last answer and asks for a number' },
+    cover: { src: cadCover, alt: 'cadence interview screen: after the candidate’s answer, the interviewer asks where the system would break first' },
+    reel: { m: cadReelM, l: cadReelL, at: 10.4 },
     sections: [
       {
         heading: 'The gap',
@@ -324,7 +342,8 @@ export const cases: Case[] = [
       { label: 'Try the app prototype', href: '/nhcs/' },
       { label: 'nhcs.pt', href: 'https://nhcs.pt', external: true },
     ],
-    cover: { src: nhcsCover, alt: 'Three screens of the NHCS Digital Concierge app: messages, a trip two days away and a trip in progress' },
+    cover: { src: nhcsCover, alt: 'Three screens of the NHCS Digital Concierge app: messages, the home screen two days before a trip, and search' },
+    reel: { m: nhcsReelM, l: nhcsReelL, at: 0 },
     sections: [
       {
         heading: 'Context',
@@ -380,7 +399,8 @@ export const cases: Case[] = [
       { label: 'Run the demo', href: '/framebudget/' },
       { label: 'Code on GitHub', href: 'https://github.com/eimaieros/framebudget', external: true },
     ],
-    cover: { src: fbCover, alt: 'framebudget frame-time chart with the budget line and tier changes' },
+    cover: { src: fbCover, alt: 'framebudget demo: thousands of particles at full quality, with the HUD reading 60 fps' },
+    reel: { m: fbReelM, l: fbReelL, at: 0 },
     sections: [
       {
         heading: 'The gap',
@@ -440,7 +460,8 @@ export const cases: Case[] = [
       { label: 'Run the demo', href: '/glaze/' },
       { label: 'Code on GitHub', href: 'https://github.com/eimaieros/glaze', external: true },
     ],
-    cover: { src: glazeCover, alt: 'Abstract render from the glaze demo' },
+    cover: { src: glazeCover, alt: 'glaze demo: an image drawn on the GPU, warped only while the page scrolls' },
+    reel: { m: glazeReelM, l: glazeReelL, at: 3.4 },
     sections: [
       {
         heading: 'The gap',

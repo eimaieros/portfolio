@@ -27,7 +27,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
           <p class="atlas__meta label">{item.kind}, {item.year}</p>
         </div>
         <div class="atlas__cover" style={`view-transition-name: cover-${item.slug}`}>
-          <CaseCover item={item} widths={[480, 800, 1200]} sizes="(max-width: 900px) 92vw, 34vw" />
+          <CaseCover item={item} widths={[480, 800, 1200]} sizes="(max-width: 900px) 92vw, 34vw" reel="auto" />
         </div>
       </article>
     ))}
