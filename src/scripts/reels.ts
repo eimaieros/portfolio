@@ -71,6 +71,7 @@ function load(r: Reel): Promise<void> {
   v.muted = true;
   v.defaultMuted = true;
   v.playsInline = true;
+  (v as HTMLVideoElement & { disableRemotePlayback?: boolean }).disableRemotePlayback = true;
   v.preload = 'auto';
   v.src = source(r);
   r.loaded = true;
