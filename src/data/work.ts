@@ -391,7 +391,7 @@ export const cases: Case[] = [
     tags: ['JavaScript', 'Performance', 'Animation'],
     meta: [
       { label: 'Role', value: 'Author' },
-      { label: 'Size', value: '13 KB minified · 4 KB gzipped' },
+      { label: 'Size', value: '14 KB minified · 4.5 KB gzipped' },
       { label: 'Dependencies', value: 'None' },
       { label: 'Tests', value: '61' },
     ],
