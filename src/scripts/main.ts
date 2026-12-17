@@ -10,41 +10,16 @@ const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
 let field: TerrainHandle | null = null;
 
 const ticker = createTicker();
+// framebudget 0.2 judges each tier on its own frames and tells a 30 Hz
+// display (an iPhone in Low Power Mode) from a page that cannot keep up. Both
+// used to be patched here from outside; see the framebudget README, decision 4.
 const fb = new FrameBudget({
   target: 60,
   onTierChange: (tier: Tier) => {
-    // Measure the new tier on its own frames. Without this the sliding
-    // window still holds the frames that caused the drop, and the controller
-    // drops a second tier on evidence from the first: full straight to
-    // minimal, when one step was enough.
-    fbx.sampler.clear();
-    fbx.controller.forget();
     field?.setTier(tier);
     renderHud();
   },
 });
-// framebudget keeps its sampler and controller public; the page reaches in
-// for two things the defaults get wrong here (see onTierChange and below).
-const fbx = fb as unknown as {
-  sampler: { clear(): void; ready: boolean; percentile(p: number): number };
-  controller: { forget(): void };
-  budgetMs: number;
-  dropMs: number;
-};
-// A display or a battery saver that caps the page at 30 fps (an iPhone in
-// Low Power Mode) delivers every frame at 33 ms. Against a 60 fps budget each
-// one reads as dropped and the controller degrades a page that is running
-// as fast as it is allowed to. So: if even the fastest tenth of recent frames
-// is slow, that is the display's cadence, not jank, and a frame only counts
-// as dropped when it misses that cadence.
-let cadenceAt = 0;
-const checkCadence = (t: number) => {
-  if (t - cadenceAt < 1000 || !fbx.sampler.ready) return;
-  cadenceAt = t;
-  const fastest = fbx.sampler.percentile(0.1);
-  const drop = fastest > 26 ? fastest * 1.5 : fbx.budgetMs * 1.5;
-  if (Math.abs(drop - fbx.dropMs) > 1) fbx.dropMs = drop;
-};
 // The stress test can borrow the HUD for its own budget; while it does, the
 // page's budget is paused so the deliberate load does not count against it.
 let hudBudget: Pick<FrameBudget, 'report'> = fb;
@@ -52,7 +27,6 @@ let fbPaused = false;
 ticker.onFrame((t) => {
   if (fbPaused) return;
   fb.frame(t);
-  checkCadence(t);
 });
 
 /* ---------- a note for whoever opens the console ---------- */
