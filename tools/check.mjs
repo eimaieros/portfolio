@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const DIST = 'dist';
-const DEMOS = ['cadence', 'framebudget', 'glaze', 'nhcs'];
+const DEMOS = ['cadence', 'framebudget', 'glaze', 'nhcs', 'leme'];
 const walk = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
 

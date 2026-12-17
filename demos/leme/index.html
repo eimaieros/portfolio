@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Leme, a central de reservas da NHCS (protótipo)</title>
+<meta name="description" content="Protótipo da central de reservas da NHCS: pesquisa em vários fornecedores ao mesmo tempo, compara, reserva e concilia faturas. Dados simulados.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#172B22">
+<meta name="color-scheme" content="light">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<link rel="preload" href="fontes/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="estilo.css">
+<script type="module" src="vista.js"></script>
+</head>
+<body>
+<a class="saltar" href="#conteudo">Saltar para o conteúdo</a>
+
+<div class="app">
+  <aside class="lado escuro">
+    <a class="marca" href="#/" aria-label="Leme, início">
+      <span class="marca-nome">Leme</span>
+      <span class="marca-de">central NHCS</span>
+    </a>
+    <nav class="nav" id="nav" aria-label="Secções"></nav>
+    <section class="mini-ligacoes" id="mini-ligacoes" aria-label="Estado das ligações"></section>
+  </aside>
+
+  <div class="corpo">
+    <header class="topo">
+      <p class="aviso-demo"><strong>Demonstração.</strong> <span class="longo">Dados simulados, hotéis e clientes fictícios. Nada é reservado.</span><span class="curto">Dados fictícios.</span></p>
+      <div class="papel">
+        <label for="papel">Ver como</label>
+        <select id="papel"></select>
+      </div>
+    </header>
+    <main id="conteudo" class="conteudo" tabindex="-1">
+      <noscript><p class="sem-js">Esta demonstração precisa de JavaScript.</p></noscript>
+    </main>
+    <footer class="rodape-app">
+      <p>Protótipo da central de reservas da NHCS. Os fornecedores, a Optigest e a IA são simulados.</p>
+      <button type="button" class="ligacao-discreta" data-acao="repor">Repor a demonstração</button>
+    </footer>
+  </div>
+
+  <nav class="barra escuro" id="barra" aria-label="Secções"></nav>
+</div>
+
+<div class="anuncio" id="anuncio" role="status" aria-live="polite"></div>
+<div class="toasts" id="toasts" aria-hidden="true"></div>
+<dialog class="painel" id="painel" aria-labelledby="painel-titulo"></dialog>
+</body>
+</html>

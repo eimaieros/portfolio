@@ -5,7 +5,7 @@ My portfolio. Astro and TypeScript, built to static files and served by Cloudfla
 ## What is in here
 
 - `src/` is the site: pages in `src/pages`, content in `src/data`, scripts in `src/scripts`.
-- `demos/` holds static builds of other projects, served as they are: [cadence](https://github.com/eimaieros/cadence) at `/cadence/`, [framebudget](https://github.com/eimaieros/framebudget) at `/framebudget/`, [glaze](https://github.com/eimaieros/glaze) at `/glaze/` and the NHCS app prototype at `/nhcs/`.
+- `demos/` holds static builds of other projects, served as they are: [cadence](https://github.com/eimaieros/cadence) at `/cadence/`, [framebudget](https://github.com/eimaieros/framebudget) at `/framebudget/`, [glaze](https://github.com/eimaieros/glaze) at `/glaze/` and the NHCS app prototype at `/nhcs/`. `demos/leme` is a prototype of the NHCS booking central; it is not linked from the site and asks not to be indexed.
 - `src/vendor/` has framebudget and glaze, which the site itself uses.
 - `tools/` builds, writes the headers, checks the output, renders the Open Graph images, syncs the demos and records the case reels.
 

@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const DIST = 'dist';
-const DEMOS = ['cadence', 'framebudget', 'glaze', 'nhcs'];
+const DEMOS = ['cadence', 'framebudget', 'glaze', 'nhcs', 'leme'];
 const GOOGLE_FONTS = { style: 'https://fonts.googleapis.com', font: 'https://fonts.gstatic.com' };
 const INSIGHTS = { script: 'https://static.cloudflareinsights.com', connect: 'https://cloudflareinsights.com' };
 

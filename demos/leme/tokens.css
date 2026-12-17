@@ -1,0 +1,31 @@
+:root {
+  --canvas: #F5F3ED;
+  --paper: #FFFEFA;
+  --ink: #172019;
+  --forest: #294236;
+  --forest-deep: #172B22;
+  --moss: #78906E;
+  --lime: #DDEBB1;
+  --muted: #5C675F;
+  --line: #D9D9D0;
+  --white: #FFFFFF;
+  --alert: #8A4423;
+  --alert-wash: #F7EDE5;
+
+  --curva-entrada: cubic-bezier(0.16, 1, 0.3, 1);
+  --curva-toque: cubic-bezier(0.2, 0, 0, 1);
+  --curva-ciclo: cubic-bezier(0.37, 0, 0.63, 1);
+
+  --dur-toque: 140ms;
+  --dur-revelar-opacidade: 150ms;
+  --dur-revelar-deslocamento: 220ms;
+  --dur-ecra-opacidade: 180ms;
+  --dur-ecra-deslocamento: 260ms;
+  --dur-escalonamento: 34ms;
+  --dur-tremor: 55ms;
+  --dur-orb-resposta: 900ms;
+  --dur-orb-pensa: 700ms;
+  --dur-orb-repouso: 4200ms;
+  --dur-orb-ciclo-pensa: 1400ms;
+  --dur-orb-ciclo-repouso: 8400ms;
+}

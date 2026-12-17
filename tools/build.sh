@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 npx astro build
 
 # Each demo is a static build of its own project and ships as it is.
-for demo in cadence framebudget glaze nhcs; do
+for demo in cadence framebudget glaze nhcs leme; do
   rm -rf "dist/$demo"
   cp -R "demos/$demo" "dist/$demo"
 done

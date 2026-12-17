@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Leme</title>
+  <rect width="512" height="512" fill="#172B22"/>
+  <g transform="translate(64 64) scale(.75)">
+    <path d="M176 120h124v24h-34v214h-90v-24h22V144h-22z" fill="#FFFEFA"/>
+    <path d="M176 358h196v34H176z" fill="#DDEBB1"/>
+    <circle cx="352" cy="164" r="18" fill="#DDEBB1"/>
+  </g>
+</svg>
