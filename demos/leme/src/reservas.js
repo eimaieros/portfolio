@@ -18,6 +18,17 @@ export const TRANSICOES                                                  = {
   cancelada: [],
 };
 
+export const PEDIDOS = [
+  'Cama de casal',
+  'Camas separadas',
+  'Entrada cedo',
+  'Saída tardia',
+  'Andar alto',
+  'Quarto sossegado',
+  'Lua de mel',
+  'Aniversário',
+]         ;
+
 export function podeMudar(de               , para               )          {
   return TRANSICOES[de].includes(para);
 }

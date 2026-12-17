@@ -1,10 +1,10 @@
 import { MARCA } from './src/marca.js';
 import { CURVAS, DURACOES } from './src/movimento.js';
 import { PAPEIS, NOME_AREA, podeVer, areaInicial, veCusto, veClientes } from './src/acessos.js';
-import { agregar, filtrar, ordenar, diferencaNoMesmoProduto, comPreco } from './src/agregacao.js';
+import { agregar, filtrar, ordenar, diferencaNoMesmoProduto, comPreco, taxasDoHotel } from './src/agregacao.js';
 import { decidir, EXEMPLOS, NOME_NIVEL, LIMITES } from './src/autonomia.js';
 import { avaliar } from './src/cancelamento.js';
-import { DESTINOS, FORNECEDORES, NOME_VIA, QUARTOS, REGIMES, comArtigo, destino as destinoDe, fornecedor as fornecedorDe, hotel as hotelDe } from './src/catalogo.js';
+import { DESTINOS, FORNECEDORES, HOTEIS, NOME_VIA, QUARTOS, REGIMES, comArtigo, destino as destinoDe, fornecedor as fornecedorDe, hotel as hotelDe } from './src/catalogo.js';
 import {
   LIMITE_PESQUISA_MS,
   FUSO_DA_AGENCIA,
@@ -23,7 +23,9 @@ import { conciliar, resumo as resumoFaturas, NOME_CONCILIACAO } from './src/fatu
 import { criarSimulador } from './src/fornecedores.js';
 import { optigestSimulada } from './src/optigest.js';
 import { REGRAS, EXPLICACAO } from './src/preco.js';
-import { NOME_ESTADO, proximaReferencia, comEvento, pessoas, fase, estaAtiva } from './src/reservas.js';
+import { NOME_ESTADO, PEDIDOS, proximaReferencia, comEvento, fase, estaAtiva } from './src/reservas.js';
+import { MAX_LINHAS, descreverLinha, mesmaEstadia, precoParaCliente, proximoIdProposta, textoDaEstadia, textoDaProposta, textoValidade } from './src/propostas.js';
+import { plural, textoOcupacao, textoEstadia, horaDoHotel, horaNoSitio, textoTaxas } from './src/textos.js';
 import { NOME_LIGACAO, resumo as resumoSaude, REGRAS_SAUDE } from './src/saude.js';
 import { dataNoFuso, formatarData, formatarDuracao, formatarHora, formatarNoFuso, instanteNoFuso, noitesEntre, somarDias, diaDaSemana, offsetMinutos, eData } from './src/tempo.js';
 
@@ -63,6 +65,11 @@ const TRACOS = {
   pausa: '<path d="M9 6v12M15 6v12"/>',
   fechar: '<path d="M6 6l12 12M18 6 6 18"/>',
   traco: '<path d="M6 12h12"/>',
+  propostas: '<path d="M7 3.5h7.5l3.5 3.5v13.5H7z"/><path d="M14.5 3.5V7H18M10 11.5h5M10 15.5h5"/>',
+  juntar: '<path d="M12 5.5v13M5.5 12h13"/>',
+  copiar: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
+  imprimir: '<path d="M7 9V3.5h10V9M7 17H4.5v-6.5A1.5 1.5 0 0 1 6 9h12a1.5 1.5 0 0 1 1.5 1.5V17H17"/><path d="M7 14h10v6.5H7z"/>',
+  olho: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
 };
 
 const icone = (nome, classe = 'icone') =>
@@ -71,17 +78,9 @@ const icone = (nome, classe = 'icone') =>
 const euros = formatarEuros;
 const nf1 = new Intl.NumberFormat('pt-PT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const segundos = (ms) => `${nf1.format(ms / 1000)} s`;
-const plural = (n, um, muitos) => `${n} ${n === 1 ? um : muitos}`;
 
 function fusoDoHotel(codigo) {
   return destinoDe(hotelDe(codigo).destino);
-}
-
-function horaNoSitio(inst, codigoHotel) {
-  const d = fusoDoHotel(codigoHotel);
-  const aqui = `${formatarNoFuso(inst, d.fuso)}, ${d.hora}`;
-  if (offsetMinutos(inst.ms, d.fuso) === offsetMinutos(inst.ms, FUSO_DA_AGENCIA)) return aqui;
-  return `${aqui} (${formatarNoFuso(inst, FUSO_DA_AGENCIA)} em Lisboa)`;
 }
 
 function prazoEmDuasLinhas(inst, codigoHotel, agora) {
@@ -98,29 +97,17 @@ function emQuanto(ms, agora) {
   return d >= 0 ? `daqui a ${formatarDuracao(d)}` : `há ${formatarDuracao(d)}`;
 }
 
-function textoOcupacao(c) {
-  const p = pessoas(c);
-  const partes = [plural(p.adultos, 'adulto', 'adultos')];
-  if (p.criancas) partes.push(plural(p.criancas, 'criança', 'crianças'));
-  const quartos = c.quartos.length > 1 ? `${c.quartos.length} quartos, ` : '';
-  return quartos + partes.join(' e ');
-}
-
-function textoEstadia(c) {
-  const n = noitesEntre(c.entrada, c.saida);
-  return `${formatarData(c.entrada)} a ${formatarData(c.saida)}, ${plural(n, 'noite', 'noites')}`;
-}
-
 function cancelamentoDe(o, agora) {
   const av = avaliar(o.cancelamento, o.custo, agora);
   if (av.incerto) {
     return { tipo: 'alerta', icone: 'alerta', texto: 'Prazo por confirmar', detalhe: 'O fornecedor mandou o prazo sem fuso horário. Até confirmar, conta como não reembolsável.' };
   }
   if (av.gratis && av.gratisAte) {
-    return { tipo: 'ok', icone: 'certo', texto: `Grátis até ${horaNoSitio(av.gratisAte, o.hotel)}`, detalhe: emQuanto(av.gratisAte.ms, agora) };
+    const hora = emModoCliente() ? horaDoHotel(av.gratisAte, o.hotel) : horaNoSitio(av.gratisAte, o.hotel);
+    return { tipo: 'ok', icone: 'certo', texto: `Grátis até ${hora}`, detalhe: emQuanto(av.gratisAte.ms, agora) };
   }
   if (o.cancelamento.tipo === 'nao_reembolsavel') return { tipo: 'alerta', icone: 'alerta', texto: 'Não reembolsável' };
-  return { tipo: 'alerta', icone: 'alerta', texto: veCusto(estado.papel) ? `Cancelar agora custa ${euros(av.custo)}` : 'Cancelar agora tem custo' };
+  return { tipo: 'alerta', icone: 'alerta', texto: veInterno() ? `Cancelar agora custa ${euros(av.custo)}` : 'Cancelar agora tem custo' };
 }
 
 const reduzir = matchMedia('(prefers-reduced-motion: reduce)');
@@ -160,7 +147,10 @@ function carregar() {
 
 function guardar() {
   try {
-    localStorage.setItem(CHAVE, JSON.stringify({ dados: estado.dados, papel: estado.papel, guiaFechado: estado.guiaFechado }));
+    localStorage.setItem(
+      CHAVE,
+      JSON.stringify({ dados: estado.dados, papel: estado.papel, guiaFechado: estado.guiaFechado, modoCliente: estado.modoCliente, rascunho: estado.rascunho }),
+    );
   } catch {
 
   }
@@ -172,17 +162,24 @@ function proximaSexta() {
   return somarDias(h, faltam < 2 ? faltam + 7 : faltam);
 }
 
+const filtrosVazios = () => ({ soGratis: false, soImediata: false, comPequenoAlmoco: false, fornecedores: [], estrelas: [], zona: '', precoMax: 0, nome: '' });
+
 const guardado = carregar();
 const estado = {
   papel: guardado?.papel ?? 'nhcs',
   dados: guardado?.dados ?? estadoInicial(Date.now()),
   guiaFechado: guardado?.guiaFechado ?? false,
+
+  modoCliente: guardado?.modoCliente ?? false,
+
+  rascunho: guardado?.rascunho ?? { para: '', linhas: [] },
   pesquisa: {
     criterios: { destino: 'LIS', entrada: proximaSexta(), saida: somarDias(proximaSexta(), 2), quartos: [{ adultos: 2, criancas: [] }], nacionalidade: 'PT' },
     emCurso: false,
     pistas: new Map(),
     resultado: null,
-    filtros: { soGratis: false, soImediata: false, comPequenoAlmoco: false, fornecedores: [] },
+    filtros: filtrosVazios(),
+    lugar: '',
     ordem: 'preco',
     tentativa: 0,
     comissao: 10,
@@ -221,7 +218,9 @@ function registarIA(acao, texto, ref) {
   mudarDados({ registo: [...estado.dados.registo, { quando: instanteNoFuso(Date.now(), FUSO_DA_AGENCIA).iso, acao, nivel: d.nivel, texto, ...(ref ? { ref } : {}) }] });
 }
 
-const AREAS = ['hoje', 'pesquisa', 'reservas', 'faturas', 'ligacoes', 'autonomia'];
+const AREAS = ['hoje', 'pesquisa', 'propostas', 'reservas', 'faturas', 'ligacoes', 'autonomia'];
+
+const AREAS_CLIENTE = ['pesquisa', 'propostas'];
 const $ = (s, r = document) => r.querySelector(s);
 const main = $('#conteudo');
 
@@ -229,6 +228,7 @@ function lerRota() {
   const [area, ...resto] = location.hash.replace(/^#\/?/, '').split('/');
   const r = { area: area || null, param: resto.length ? decodeURIComponent(resto.join('/')) : null };
   if (!r.area || !AREAS.includes(r.area) || !podeVer(estado.papel, r.area)) return { area: areaInicial(estado.papel), param: null };
+  if (emModoCliente() && !AREAS_CLIENTE.includes(r.area)) return { area: 'pesquisa', param: null };
   return r;
 }
 
@@ -237,7 +237,7 @@ function ligacao(area, atual) {
 }
 
 function desenharNav(atual) {
-  const areas = PAPEIS[estado.papel].areas;
+  const areas = PAPEIS[estado.papel].areas.filter((a) => !emModoCliente() || AREAS_CLIENTE.includes(a));
   $('#nav').innerHTML = valor(areas.map((a) => ligacao(a, atual)));
   const cabem = areas.length <= 5 ? areas : areas.slice(0, 4);
   const resto = areas.length <= 5 ? [] : areas.slice(4);
@@ -251,7 +251,7 @@ function desenharNav(atual) {
 
 function desenharMiniLigacoes() {
   const el = $('#mini-ligacoes');
-  if (!veCusto(estado.papel) && estado.papel !== 'tecnica') {
+  if ((!veCusto(estado.papel) && estado.papel !== 'tecnica') || emModoCliente()) {
     el.hidden = true;
     return;
   }
@@ -324,6 +324,17 @@ const nomeHotel = (codigo) => hotelDe(codigo).nome;
 const hotelCom = (codigo, preposicao = '') => comArtigo(hotelDe(codigo), preposicao);
 const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const nomeFornecedor = (codigo) => fornecedorDe(codigo).nome;
+
+const emModoCliente = () => estado.modoCliente && estado.papel !== 'tecnica';
+
+const veInterno = () => veCusto(estado.papel) && !emModoCliente();
+
+const anonimo = () => estado.papel === 'parceiro' || emModoCliente();
+
+const paraCliente = (o) => precoParaCliente(o, canal(), estado.pesquisa.comissao);
+
+const precoVisivel = (o) => (emModoCliente() ? paraCliente(o) : o.preco.pvp);
+const normalizar = (t) => String(t).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
 function linhaHotel(codigo) {
   const h = hotelDe(codigo);
@@ -495,6 +506,24 @@ const NACIONALIDADES = [
   ['FR', 'França'],
 ];
 
+const LUGARES = [
+  ...DESTINOS.map((d) => ({ texto: d.nome, destino: d.codigo })),
+  ...[
+    ['LIS', 'Aeroporto de Lisboa (LIS)'],
+    ['OPO', 'Aeroporto do Porto (OPO)'],
+    ['ALG', 'Aeroporto de Faro (FAO)'],
+    ['MAD', 'Aeroporto de Madrid-Barajas (MAD)'],
+    ['LAS', 'Aeroporto de Las Vegas (LAS)'],
+  ].map(([destino, texto]) => ({ texto, destino })),
+  ...HOTEIS.map((h) => ({ texto: `${h.nome}, ${destinoDe(h.destino).nome}`, destino: h.destino, hotel: h.nome })),
+];
+
+function lugarDe(texto) {
+  const t = normalizar(texto);
+  if (!t) return undefined;
+  return LUGARES.find((l) => normalizar(l.texto) === t || (l.hotel && normalizar(l.hotel) === t) || (!l.hotel && normalizar(l.destino) === t));
+}
+
 function vistaPesquisa() {
   const c = estado.pesquisa.criterios;
   const n = noitesEntre(c.entrada, c.saida);
@@ -511,8 +540,9 @@ function vistaPesquisa() {
     )}
     <section class="leme escuro" aria-label="Pesquisar">
       <form class="form-pesquisa" id="form-pesquisa" novalidate>
-        <label class="campo campo-destino"><span>Destino</span>
-          <select name="destino">${opcoes(DESTINOS.map((d) => [d.codigo, d.nome]), c.destino)}</select></label>
+        <label class="campo campo-destino"><span>Destino, aeroporto ou hotel</span>
+          <input name="lugar" list="lugares" value="${estado.pesquisa.lugar || destinoDe(c.destino).nome}" autocomplete="off" spellcheck="false" required></label>
+        <datalist id="lugares">${LUGARES.map((l) => html`<option value="${l.texto}"></option>`)}</datalist>
         <label class="campo"><span>Entrada</span>
           <input type="date" name="entrada" value="${c.entrada}" min="${hoje()}" required></label>
         <label class="campo campo-curto"><span>Noites</span>
@@ -536,7 +566,7 @@ function vistaPesquisa() {
 }
 
 function nomeDaPista(f, i) {
-  return estado.papel === 'parceiro' ? `Fonte ${'ABCDE'[i]}` : f.nome;
+  return anonimo() ? `Fonte ${'ABCDE'[i]}` : f.nome;
 }
 
 function textoPista(p) {
@@ -627,7 +657,7 @@ function lerFormulario(form) {
     criancas: Array.from({ length: criancas }, (_, i) => idades[i] ?? 8),
   };
   return {
-    destino: String(d.get('destino')),
+    destino: lugarDe(String(d.get('lugar') ?? ''))?.destino ?? '',
     entrada,
     saida: entrada ? somarDias(entrada, noites) : '',
     quartos: Array.from({ length: Number(d.get('quartos')) }, () => ocupacao),
@@ -636,6 +666,7 @@ function lerFormulario(form) {
 }
 
 function validar(c) {
+  if (!c.destino) return 'Escolha um destino, um aeroporto ou um hotel da lista.';
   if (!c.entrada) return 'Escolha a data de entrada.';
   if (c.entrada < hoje()) return 'A data de entrada já passou.';
   if (c.entrada > somarDias(hoje(), 500)) return 'A data de entrada está longe demais: escolha nos próximos 500 dias.';
@@ -648,6 +679,10 @@ async function iniciarPesquisa(form) {
   const erro = validar(c);
   $('#erro-pesquisa').textContent = erro;
   if (erro) return;
+  const lugar = lugarDe(String(new FormData(form).get('lugar') ?? ''));
+  estado.pesquisa.lugar = lugar?.texto ?? '';
+
+  estado.pesquisa.filtros = { ...estado.pesquisa.filtros, zona: '', precoMax: 0, nome: lugar?.hotel ?? '' };
   const tentativa = estado.pesquisa.tentativa + 1;
   estado.pesquisa = { ...estado.pesquisa, criterios: c, emCurso: true, pistas: new Map(), resultado: null, tentativa };
   for (const f of FORNECEDORES) estado.pesquisa.pistas.set(f.codigo, { fornecedor: f.codigo, estado: 'a_pedir' });
@@ -677,7 +712,7 @@ async function iniciarPesquisa(form) {
   anunciar(`${responderam} de ${FORNECEDORES.length} fornecedores responderam. ${plural(new Set(r.opcoes.map((o) => o.hotel)).size, 'hotel', 'hotéis')}.`);
 }
 
-function gruposAtuais() {
+function gruposBase() {
   const r = estado.pesquisa.resultado;
   if (!r) return [];
   const f = estado.pesquisa.filtros;
@@ -688,15 +723,31 @@ function gruposAtuais() {
       soGratis: f.soGratis,
       soImediata: f.soImediata,
       ...(f.comPequenoAlmoco ? { regimes: ['AP', 'MP', 'PC', 'TI'] } : {}),
-      ...(f.fornecedores.length ? { fornecedores: f.fornecedores } : {}),
+      ...(f.fornecedores.length && veInterno() ? { fornecedores: f.fornecedores } : {}),
+      ...(f.estrelas.length ? { estrelas: f.estrelas } : {}),
     },
     agora,
   );
-  return ordenar(agregar(filtradas, noitesEntre(r.criterios.entrada, r.criterios.saida), REGRAS[canal()], agora), estado.pesquisa.ordem, agora);
+  const ordem = estado.pesquisa.ordem === 'margem' && !veInterno() ? 'preco' : estado.pesquisa.ordem;
+  return ordenar(agregar(filtradas, noitesEntre(r.criterios.entrada, r.criterios.saida), REGRAS[canal()], agora), ordem, agora);
 }
 
-function precoCliente(pvp) {
-  return aoEuroAcima(pvp + percentagemDe(pvp, estado.pesquisa.comissao));
+function gruposAtuais(base = gruposBase()) {
+  const f = estado.pesquisa.filtros;
+  const nome = normalizar(f.nome);
+  return base.filter(
+    (g) =>
+      (!f.zona || g.hotel.zona === f.zona) &&
+      (!nome || normalizar(g.hotel.nome).includes(nome)) &&
+      (!f.precoMax || precoVisivel(g.melhor) <= f.precoMax),
+  );
+}
+
+function limitesDePreco(grupos) {
+  const precos = grupos.map((g) => precoVisivel(g.melhor)).sort((a, b) => a - b);
+  if (precos.length < 4) return [];
+  const em = (q) => Math.ceil(precos[Math.floor(q * (precos.length - 1))] / 5000) * 5000;
+  return [...new Set([em(0.25), em(0.5), em(0.75)])];
 }
 
 function resultados() {
@@ -705,10 +756,16 @@ function resultados() {
     if (estado.pesquisa.emCurso) return html`<p class="vazio a-pesquisar">A pesquisar…</p>`;
     return html`<p class="vazio">Escolha o destino e as datas. A pesquisa pergunta a todos os fornecedores ao mesmo tempo e mostra, por hotel, a melhor opção e o mesmo quarto noutros fornecedores.</p>`;
   }
-  const grupos = gruposAtuais();
+  const base = gruposBase();
+  const grupos = gruposAtuais(base);
   const f = estado.pesquisa.filtros;
   const parceiro = estado.papel === 'parceiro';
+  const interno = veInterno();
   const responderam = FORNECEDORES.filter((x) => r.pistas.find((p) => p.fornecedor === x.codigo)?.estado === 'respondeu');
+  const zonas = [...new Set(base.map((g) => g.hotel.zona))].sort((a, b) => a.localeCompare(b, 'pt'));
+  const limites = limitesDePreco(base);
+  if (f.precoMax && !limites.includes(f.precoMax)) limites.push(f.precoMax);
+  const ativos = Boolean(f.soGratis || f.soImediata || f.comPequenoAlmoco || f.estrelas.length || f.zona || f.precoMax || f.nome || (interno && f.fornecedores.length));
   const chip = (nome, texto, ligado, extra = '') =>
     html`<label class="chip"><input type="checkbox" data-filtro="${nome}" ${extra} ${ligado ? cru('checked') : ''}><span>${texto}</span></label>`;
   return html`
@@ -717,26 +774,57 @@ function resultados() {
       <div class="controlos">
         <label class="campo-inline"><span>Ordenar</span>
           <select data-acao-mudar="ordem">
-            ${[['preco', 'Preço'], ...(parceiro ? [] : [['margem', 'Margem']]), ['prazo', 'Prazo de cancelamento'], ['estrelas', 'Estrelas']].map(
+            ${[['preco', 'Preço'], ...(interno ? [['margem', 'Margem']] : []), ['prazo', 'Prazo de cancelamento'], ['estrelas', 'Estrelas']].map(
               ([v, t]) => html`<option value="${v}" ${estado.pesquisa.ordem === v ? cru('selected') : ''}>${t}</option>`,
             )}
           </select>
         </label>
-        ${parceiro
+        ${parceiro && !emModoCliente()
           ? html`<label class="campo-inline"><span>A sua comissão</span>
               <input type="number" inputmode="decimal" min="0" max="40" step="1" value="${estado.pesquisa.comissao}" data-acao-mudar="comissao" aria-describedby="comissao-nota"><span id="comissao-nota">%</span></label>`
           : ''}
       </div>
     </div>
-    <div class="chips" role="group" aria-label="Filtros">
-      ${chip('soGratis', 'Cancelamento grátis', f.soGratis)}
-      ${chip('soImediata', 'Confirmação imediata', f.soImediata)}
-      ${chip('comPequenoAlmoco', 'Com refeições', f.comPequenoAlmoco)}
-      ${parceiro ? '' : responderam.map((x) => chip('fornecedor', x.nome, f.fornecedores.includes(x.codigo), cru(`value="${x.codigo}"`)))}
+    <div class="filtros" role="group" aria-label="Filtros">
+      <div class="chips">
+        ${chip('soGratis', 'Cancelamento grátis', f.soGratis)}
+        ${chip('soImediata', 'Confirmação imediata', f.soImediata)}
+        ${chip('comPequenoAlmoco', 'Com refeições', f.comPequenoAlmoco)}
+        ${[5, 4, 3].map((n) => chip('estrela', `${n} estrelas`, f.estrelas.includes(n), cru(`value="${n}"`)))}
+        ${interno ? responderam.map((x) => chip('fornecedor', x.nome, f.fornecedores.includes(x.codigo), cru(`value="${x.codigo}"`))) : ''}
+      </div>
+      <div class="filtros-campos">
+        <label class="campo-inline"><span>Zona</span>
+          <select data-acao-mudar="zona"><option value="">Todas</option>${zonas.map((z) => html`<option value="${z}" ${f.zona === z ? cru('selected') : ''}>${z}</option>`)}</select></label>
+        <label class="campo-inline"><span>Preço da estadia</span>
+          <select data-acao-mudar="precoMax"><option value="0">Qualquer</option>${limites
+            .sort((a, b) => a - b)
+            .map((v) => html`<option value="${v}" ${f.precoMax === v ? cru('selected') : ''}>Até ${euros(v)}</option>`)}</select></label>
+        <label class="campo-inline campo-nome"><span>Hotel</span>
+          <input type="search" value="${f.nome}" data-acao-mudar="nome" autocomplete="off" spellcheck="false"></label>
+        ${ativos ? html`<button type="button" class="ligacao-discreta" data-acao="limpar-filtros">Limpar os filtros</button>` : ''}
+      </div>
     </div>
     ${grupos.length
       ? html`<div class="hoteis">${grupos.map((g) => cartaoHotel(g, r.criterios))}</div>`
-      : html`<p class="vazio">Nenhum hotel com estes filtros. Tire um filtro para ver mais.</p>`}`;
+      : html`<p class="vazio">Nenhum hotel com estes filtros. Tire um filtro para ver mais.</p>`}
+    ${bandejaProposta()}`;
+}
+
+const naProposta = (id) => estado.rascunho.linhas.some((l) => l.opcao.id === id);
+
+function botaoProposta(o, g, classe = 'botao contorno') {
+  const dentro = naProposta(o.id);
+  return html`<button type="button" class="${classe} alternar-proposta" data-acao="proposta" data-opcao="${o.id}" aria-pressed="${dentro ? 'true' : 'false'}">${icone(dentro ? 'certo' : 'juntar', 'icone mini')}Proposta<span class="sr">: ${g.hotel.nome}, ${QUARTOS[o.quarto].nome.toLowerCase()}, ${REGIMES[o.regime].nome.toLowerCase()}, ${euros(precoVisivel(o))}</span></button>`;
+}
+
+function bandejaProposta() {
+  const n = estado.rascunho.linhas.length;
+  if (!n) return '';
+  return html`<div class="bandeja escuro" role="region" aria-label="Proposta em curso">
+    <p><strong>Proposta</strong> ${plural(n, 'opção', 'opções')}</p>
+    <a class="botao lima pequeno" href="#/propostas">Ver a proposta</a>
+  </div>`;
 }
 
 function faixaDePrecos(g) {
@@ -757,12 +845,18 @@ function faixaDePrecos(g) {
   </svg>`);
 }
 
-function blocoPreco(o) {
+function blocoPreco(o, noites) {
+  const porNoite = (v) => (noites > 1 ? html`<p class="fraco">${euros(Math.round(v / noites))} por noite</p>` : '');
+  if (emModoCliente()) {
+    const v = paraCliente(o);
+    return html`<p class="pvp">${euros(v)}</p>${porNoite(v)}`;
+  }
   if (estado.papel === 'parceiro') {
     return html`<p class="pvp">${euros(o.preco.pvp)}</p>
-      <p class="fraco">Preço NHCS. Para o cliente: <strong>${euros(precoCliente(o.preco.pvp))}</strong></p>`;
+      <p class="fraco">Preço NHCS. Para o cliente: <strong>${euros(paraCliente(o))}</strong></p>`;
   }
   return html`<p class="pvp">${euros(o.preco.pvp)}</p>
+    ${porNoite(o.preco.pvp)}
     <p class="fraco">custo ${euros(o.preco.custo)}, margem ${euros(o.preco.margem)} (${formatarPercentagem(o.preco.margemPct)})</p>
     ${o.preco.motivo !== 'markup' ? html`<p class="fraco nota">${EXPLICACAO[o.preco.motivo]}</p>` : ''}`;
 }
@@ -789,28 +883,31 @@ function frasedaComparacao(g) {
 function cartaoHotel(g, c) {
   const agora = Date.now();
   const o = g.melhor;
-  const parceiro = estado.papel === 'parceiro';
+  const sem = anonimo();
+  const noites = noitesEntre(c.entrada, c.saida);
   const gratis = g.melhorReembolsavel && g.melhorReembolsavel.id !== o.id ? g.melhorReembolsavel : null;
   return html`<article class="hotel folha">
     <div class="hotel-id">
       <h3>${g.hotel.nome}</h3>
       <p class="fraco">${g.hotel.estrelas} estrelas, ${g.hotel.zona}</p>
-      ${parceiro ? '' : html`<p class="fraco">${plural(g.fornecedores.length, 'fornecedor', 'fornecedores')}: ${g.fornecedores.map(nomeFornecedor).join(', ')}</p>`}
+      ${sem ? '' : html`<p class="fraco">${plural(g.fornecedores.length, 'fornecedor', 'fornecedores')}: ${g.fornecedores.map(nomeFornecedor).join(', ')}</p>`}
     </div>
     <div class="hotel-oferta">
       ${detalhesOpcao(o, agora)}
-      ${parceiro ? '' : html`<p class="fornecido">Por ${nomeFornecedor(o.fornecedor)}, ${NOME_VIA[o.via]}</p>`}
-      ${parceiro
-        ? ''
-        : html`<div class="comparar-rapido">${faixaDePrecos(g)}<p class="fraco">${frasedaComparacao(g)}</p></div>`}
+      ${sem ? '' : html`<p class="fornecido">Por ${nomeFornecedor(o.fornecedor)}, ${NOME_VIA[o.via]}</p>`}
+      ${sem ? '' : html`<div class="comparar-rapido">${faixaDePrecos(g)}<p class="fraco">${frasedaComparacao(g)}</p></div>`}
       ${gratis
-        ? html`<p class="alternativa"><span>Com cancelamento grátis: <strong>${euros(gratis.preco.pvp)}</strong>${parceiro ? '' : `, por ${nomeFornecedor(gratis.fornecedor)}`}</span>
-            <button type="button" class="ligacao-discreta" data-acao="reservar" data-opcao="${gratis.id}">Reservar esta<span class="sr"> opção do ${g.hotel.nome}, ${euros(gratis.preco.pvp)}</span></button></p>`
+        ? html`<p class="alternativa"><span>Com cancelamento grátis: <strong>${euros(precoVisivel(gratis))}</strong>${sem ? '' : `, por ${nomeFornecedor(gratis.fornecedor)}`}</span>
+            <button type="button" class="ligacao-discreta" data-acao="reservar" data-opcao="${gratis.id}">Reservar esta<span class="sr"> opção do ${g.hotel.nome}, ${euros(precoVisivel(gratis))}</span></button></p>`
         : ''}
     </div>
     <div class="hotel-preco">
-      ${blocoPreco(o)}
-      <button type="button" class="botao" data-acao="reservar" data-opcao="${o.id}">Reservar<span class="sr"> ${g.hotel.nome}, ${euros(o.preco.pvp)}</span></button>
+      ${blocoPreco(o, noites)}
+      ${g.noHotel.length ? html`<p class="no-hotel">A pagar no hotel: ${textoTaxas(g.noHotel)}.</p>` : ''}
+      <div class="botoes-preco">
+        <button type="button" class="botao" data-acao="reservar" data-opcao="${o.id}">Reservar<span class="sr"> ${g.hotel.nome}, ${euros(precoVisivel(o))}</span></button>
+        ${botaoProposta(o, g)}
+      </div>
     </div>
     <details class="todas">
       <summary>Ver as ${plural(g.opcoes.length, 'opção', 'opções')}</summary>
@@ -820,35 +917,197 @@ function cartaoHotel(g, c) {
 }
 
 function tabelaOpcoes(g, agora) {
-  const parceiro = estado.papel === 'parceiro';
+  const sem = anonimo();
+  const interno = veInterno();
+  const parceiro = estado.papel === 'parceiro' && !emModoCliente();
   return html`<div class="tabela-rolar"><table class="tabela">
     <caption class="sr">Todas as opções do ${g.hotel.nome}, da mais barata para a mais cara</caption>
     <thead><tr>
-      ${parceiro ? '' : html`<th scope="col">Fornecedor</th>`}
+      ${sem ? '' : html`<th scope="col">Fornecedor</th>`}
       <th scope="col">Quarto e regime</th>
       <th scope="col">Cancelamento</th>
-      ${parceiro ? '' : html`<th scope="col" class="num">Custo</th>`}
+      ${interno ? html`<th scope="col" class="num">Custo</th>` : ''}
       <th scope="col" class="num">${parceiro ? 'Preço NHCS' : 'Preço'}</th>
-      ${parceiro ? html`<th scope="col" class="num">Para o cliente</th>` : html`<th scope="col" class="num">Margem</th>`}
-      <th scope="col"><span class="sr">Ação</span></th>
+      ${parceiro ? html`<th scope="col" class="num">Para o cliente</th>` : interno ? html`<th scope="col" class="num">Margem</th>` : ''}
+      <th scope="col"><span class="sr">Ações</span></th>
     </tr></thead>
     <tbody>
       ${g.opcoes.map((o) => {
         const cx = cancelamentoDe(o, agora);
         return html`<tr class="${o.id === g.melhor.id ? 'melhor' : ''}">
-          ${parceiro ? '' : html`<td data-rotulo="Fornecedor">${nomeFornecedor(o.fornecedor)}<small>${o.descricaoQuarto}</small></td>`}
+          ${sem ? '' : html`<td data-rotulo="Fornecedor">${nomeFornecedor(o.fornecedor)}<small>${o.descricaoQuarto}</small></td>`}
           <td data-rotulo="Quarto">${QUARTOS[o.quarto].nome}<small>${REGIMES[o.regime].nome}${o.estado === 'RQ' ? ', a pedido' : ''}</small></td>
           <td data-rotulo="Cancelamento" class="cancel-${cx.tipo}">${cx.texto}</td>
-          ${parceiro ? '' : html`<td data-rotulo="Custo" class="num">${euros(o.preco.custo)}</td>`}
-          <td data-rotulo="${parceiro ? 'Preço NHCS' : 'Preço'}" class="num forte">${euros(o.preco.pvp)}</td>
+          ${interno ? html`<td data-rotulo="Custo" class="num">${euros(o.preco.custo)}</td>` : ''}
+          <td data-rotulo="${parceiro ? 'Preço NHCS' : 'Preço'}" class="num forte">${euros(precoVisivel(o))}</td>
           ${parceiro
-            ? html`<td data-rotulo="Para o cliente" class="num">${euros(precoCliente(o.preco.pvp))}</td>`
-            : html`<td data-rotulo="Margem" class="num">${euros(o.preco.margem)}</td>`}
-          <td><button type="button" class="botao pequeno contorno" data-acao="reservar" data-opcao="${o.id}">Reservar<span class="sr"> esta opção, ${euros(o.preco.pvp)}</span></button></td>
+            ? html`<td data-rotulo="Para o cliente" class="num">${euros(paraCliente(o))}</td>`
+            : interno
+              ? html`<td data-rotulo="Margem" class="num">${euros(o.preco.margem)}</td>`
+              : ''}
+          <td class="acoes-linha"><button type="button" class="botao pequeno contorno" data-acao="reservar" data-opcao="${o.id}">Reservar<span class="sr"> esta opção, ${euros(precoVisivel(o))}</span></button>${botaoProposta(o, g, 'botao pequeno contorno')}</td>
         </tr>`;
       })}
     </tbody>
   </table></div>`;
+}
+
+const propostas = () => estado.dados.propostasCliente ?? [];
+const propostasVisiveis = () => (estado.papel === 'parceiro' ? propostas().filter((p) => p.canal === 'b2b') : propostas());
+
+function propostaDoRascunho() {
+  const r = estado.rascunho;
+  return {
+    id: 'rascunho',
+    criadaEm: r.desde ?? instanteNoFuso(Date.now(), FUSO_DA_AGENCIA).iso,
+    canal: canal(),
+    comissao: canal() === 'b2b' ? estado.pesquisa.comissao : 0,
+    para: r.para.trim(),
+    linhas: r.linhas,
+  };
+}
+
+function linhaDaProposta(id, i) {
+  const p = id === 'rascunho' ? estado.rascunho : propostas().find((x) => x.id === id);
+  return p?.linhas[i];
+}
+
+function previsao(p, editavel) {
+  const agora = Date.now();
+  const uma = mesmaEstadia(p.linhas);
+  const primeira = p.linhas[0];
+  return html`<article class="proposta-cliente folha" aria-label="A proposta, como o cliente a vê">
+    <header class="proposta-cabeca">
+      <p class="proposta-marca">NHCS <span>NH Concierge Services</span></p>
+      <h2>Proposta<span id="previsao-para">${p.para ? ` para ${p.para}` : ''}</span></h2>
+      ${uma && primeira ? html`<p>${textoDaEstadia(primeira.criterios)}</p>` : ''}
+    </header>
+    <ol class="proposta-linhas">
+      ${p.linhas.map((l, i) => {
+        const d = descreverLinha(l, p, agora);
+        return html`<li class="proposta-linha">
+          <div class="proposta-texto">
+            <h3>${d.hotel}</h3>
+            <p class="fraco">${d.sobre}</p>
+            ${uma ? '' : html`<p>${textoDaEstadia(l.criterios)}</p>`}
+            <p>${d.quarto}</p>
+            <p>${d.cancelamento}</p>
+            ${d.extras.map((x) => html`<p>${x}</p>`)}
+          </div>
+          <div class="proposta-preco">
+            <p class="pvp">${euros(d.preco)}</p>
+            <p class="fraco">a estadia</p>
+            ${d.noHotel ? html`<p class="no-hotel">A pagar no hotel: ${d.noHotel}.</p>` : ''}
+            <div class="acoes-linha nao-imprimir">
+              <button type="button" class="botao pequeno" data-acao="reservar-proposta" data-proposta="${p.id}" data-linha="${i}">Reservar<span class="sr"> ${d.hotel}</span></button>
+              ${editavel ? html`<button type="button" class="botao pequeno contorno" data-acao="tirar-proposta" data-linha="${i}">Tirar<span class="sr"> ${d.hotel} da proposta</span></button>` : ''}
+            </div>
+          </div>
+        </li>`;
+      })}
+    </ol>
+    <footer class="proposta-rodape"><p class="fraco">${textoValidade(p)}</p></footer>
+  </article>`;
+}
+
+function vistaPropostas(param) {
+  if (param) return vistaPropostaGuardada(param);
+  const r = estado.rascunho;
+  const lista = emModoCliente() ? [] : propostasVisiveis();
+  return html`
+    ${cabeca('Propostas', 'Junte opções na pesquisa e envie-as ao cliente: por WhatsApp, por e-mail ou em PDF. Os preços confirmam-se no momento da reserva.')}
+    ${r.linhas.length
+      ? html`<section class="rascunho" aria-label="Proposta em curso">
+          <form class="form-proposta nao-imprimir" data-acao-form="guardar-proposta" novalidate>
+            <label class="campo claro"><span>Para quem <span class="fraco">(opcional)</span></span><input name="para" value="${r.para}" maxlength="60" autocomplete="off" data-acao-mudar="para"></label>
+            <div class="acoes">
+              <button type="submit" class="botao">${icone('copiar', 'icone mini')}Guardar e copiar o texto</button>
+              <button type="button" class="botao contorno" data-acao="imprimir">${icone('imprimir', 'icone mini')}Imprimir ou PDF</button>
+              <button type="button" class="ligacao-discreta" data-acao="esvaziar-proposta">Esvaziar a proposta</button>
+            </div>
+          </form>
+          ${previsao(propostaDoRascunho(), true)}
+        </section>`
+      : html`<div class="vazio-acao"><p class="vazio">A proposta está vazia. Na pesquisa, carregue em “Proposta” ao lado de uma opção para a juntar aqui.</p>
+          <a class="botao contorno" href="#/pesquisa">Ir para a pesquisa</a></div>`}
+    ${lista.length
+      ? html`<section class="folha caixa nao-imprimir" aria-labelledby="t-guardadas">
+          <h2 id="t-guardadas">Guardadas hoje</h2>
+          <ul class="lista-propostas">${[...lista].reverse().map(
+            (p) => html`<li><a href="#/propostas/${p.id}">${p.id}</a><span>${p.para || 'Sem nome'}, ${plural(p.linhas.length, 'opção', 'opções')}</span><span class="fraco">${formatarHora({ ms: Date.parse(p.criadaEm) }, FUSO_DA_AGENCIA)}</span></li>`,
+          )}</ul>
+        </section>`
+      : ''}`;
+}
+
+function vistaPropostaGuardada(id) {
+  const p = propostasVisiveis().find((x) => x.id === id);
+  if (!p) return html`${cabeca('Proposta não encontrada', `Não há nenhuma proposta ${id} que possa ver.`)}<a class="botao contorno" href="#/propostas">Voltar às propostas</a>`;
+  return html`
+    <p class="migalhas nao-imprimir"><a href="#/propostas">Propostas</a></p>
+    ${cabeca(p.id, `${p.para ? `Para ${p.para}, ` : ''}${plural(p.linhas.length, 'opção', 'opções')}.`)}
+    <div class="acoes nao-imprimir">
+      <button type="button" class="botao" data-acao="copiar-proposta" data-proposta="${p.id}">${icone('copiar', 'icone mini')}Copiar o texto</button>
+      <button type="button" class="botao contorno" data-acao="imprimir">${icone('imprimir', 'icone mini')}Imprimir ou PDF</button>
+    </div>
+    ${previsao(p, false)}
+    <details class="texto-proposta nao-imprimir"><summary>Ver o texto</summary><pre>${textoDaProposta(p, Date.now())}</pre></details>`;
+}
+
+function alternarNaProposta(id) {
+  const g = gruposBase().find((x) => x.opcoes.some((o) => o.id === id));
+  const o = g?.opcoes.find((x) => x.id === id);
+  if (!g || !o) return;
+  if (estado.rascunho.canal && estado.rascunho.canal !== canal()) estado.rascunho = { para: '', linhas: [] };
+  const linhas = estado.rascunho.linhas;
+  const i = linhas.findIndex((l) => l.opcao.id === id);
+  if (i >= 0) {
+    linhas.splice(i, 1);
+    anunciar(`Tirada da proposta. Ficam ${plural(linhas.length, 'opção', 'opções')}.`);
+  } else if (linhas.length >= MAX_LINHAS) {
+    avisar(`A proposta já tem ${MAX_LINHAS} opções. Tire uma antes de juntar outra.`);
+    return;
+  } else {
+    linhas.push({ opcao: o, criterios: estado.pesquisa.resultado.criterios, noHotel: g.noHotel });
+    estado.rascunho.canal = canal();
+    estado.rascunho.desde ??= instanteNoFuso(Date.now(), FUSO_DA_AGENCIA).iso;
+    anunciar(`Juntada à proposta: ${plural(linhas.length, 'opção', 'opções')}.`);
+  }
+  if (!linhas.length) delete estado.rascunho.desde;
+  guardar();
+
+  const dentro = naProposta(id);
+  for (const b of document.querySelectorAll(`[data-acao="proposta"][data-opcao="${CSS.escape(id)}"]`)) {
+    b.setAttribute('aria-pressed', String(dentro));
+    const svg = b.querySelector('svg');
+    if (svg) svg.outerHTML = valor(icone(dentro ? 'certo' : 'juntar', 'icone mini'));
+  }
+  const velha = $('#resultados .bandeja');
+  const nova = valor(bandejaProposta());
+  if (velha) velha.outerHTML = nova;
+  else $('#resultados')?.insertAdjacentHTML('beforeend', nova);
+}
+
+async function copiarProposta(p) {
+  if (!p) return;
+  try {
+    await navigator.clipboard.writeText(textoDaProposta(p, Date.now()));
+    avisar(`Texto da ${p.id} copiado. Cole-o no WhatsApp ou num e-mail.`);
+  } catch {
+    avisar('O browser não deixou copiar. Abra “Ver o texto” e copie à mão.');
+  }
+}
+
+async function guardarProposta(form) {
+  const base = propostaDoRascunho();
+  if (!base.linhas.length) return;
+  const para = String(new FormData(form).get('para') ?? '').trim().slice(0, 60);
+  const p = { ...base, id: proximoIdProposta(propostas().map((x) => x.id), ano()), para };
+  mudarDados({ propostasCliente: [...propostas(), p] });
+  estado.rascunho = { para: '', linhas: [] };
+  guardar();
+  location.hash = `#/propostas/${p.id}`;
+  await copiarProposta(p);
 }
 
 function reservasVisiveis() {
@@ -856,8 +1115,7 @@ function reservasVisiveis() {
   return estado.papel === 'parceiro' ? todas.filter((r) => r.canal === 'b2b') : todas;
 }
 
-function vistaReservas() {
-  const agora = Date.now();
+function reservasDaLista(agora) {
   const { filtro, procura } = estado.reservas;
   const termo = procura.trim().toLowerCase();
   const passa = {
@@ -871,10 +1129,21 @@ function vistaReservas() {
     .filter(passa)
     .filter((r) => !termo || `${r.ref} ${r.titular.nome} ${r.titular.apelido} ${nomeHotel(r.opcao.hotel)} ${r.localizador ?? ''}`.toLowerCase().includes(termo))
     .sort((a, b) => a.criterios.entrada.localeCompare(b.criterios.entrada) || a.ref.localeCompare(b.ref));
+  return lista;
+}
+
+function vistaReservas() {
+  const agora = Date.now();
+  const { filtro, procura } = estado.reservas;
+  const lista = reservasDaLista(agora);
   const filtros = [['ativas', 'Próximas'], ['espera', 'À espera do hotel'], ['terminadas', 'Terminadas'], ['canceladas', 'Canceladas'], ['todas', 'Todas']];
   const parceiro = estado.papel === 'parceiro';
   return html`
-    ${cabeca('Reservas', parceiro ? 'As reservas que fez através da NHCS.' : 'Todas as reservas da central, de todos os fornecedores, com o estado de cada uma.')}
+    ${cabeca(
+      'Reservas',
+      parceiro ? 'As reservas que fez através da NHCS.' : 'Todas as reservas da central, de todos os fornecedores, com o estado de cada uma.',
+      html`<button type="button" class="botao contorno pequeno exportar" data-acao="exportar-reservas">Exportar para Excel</button>`,
+    )}
     <div class="barra-resultados">
       <div class="segmentos" role="group" aria-label="Mostrar">
         ${filtros.map(([v, t]) => html`<button type="button" data-acao="filtro-reservas" data-valor="${v}" aria-pressed="${filtro === v}">${t}</button>`)}
@@ -910,6 +1179,50 @@ function vistaReservas() {
       : html`<p class="vazio">Nenhuma reserva ${termo ? 'com esse texto' : 'neste filtro'}.</p>`}`;
 }
 
+function exportarReservas() {
+  const lista = reservasDaLista(Date.now());
+  const interno = veInterno();
+  const parceiro = estado.papel === 'parceiro';
+  const num = (c) => (c / 100).toFixed(2).replace('.', ',');
+  const colunas = [
+    ['Referência', (r) => r.ref],
+    [parceiro ? 'A sua referência' : 'Ref. do parceiro', (r) => r.refExterna ?? ''],
+    ['Estado', (r) => NOME_ESTADO[r.estado]],
+    ['Hotel', (r) => nomeHotel(r.opcao.hotel)],
+    ['Destino', (r) => destinoDe(r.criterios.destino).nome],
+    ['Entrada', (r) => r.criterios.entrada],
+    ['Saída', (r) => r.criterios.saida],
+    ['Titular', (r) => `${r.titular.nome} ${r.titular.apelido}`],
+    ['Ocupação', (r) => textoOcupacao(r.criterios)],
+    ['Quarto', (r) => `${QUARTOS[r.opcao.quarto].nome}, ${REGIMES[r.opcao.regime].nome.toLowerCase()}`],
+    [parceiro ? 'Preço NHCS (€)' : 'Preço (€)', (r) => num(r.opcao.preco.pvp)],
+    ...(interno
+      ? [
+          ['Custo (€)', (r) => num(r.opcao.preco.custo)],
+          ['Margem (€)', (r) => num(r.opcao.preco.margem)],
+          ['Fornecedor', (r) => nomeFornecedor(r.opcao.fornecedor)],
+          ['Localizador', (r) => r.localizador ?? ''],
+          ['Processo Optigest', (r) => r.processo ?? ''],
+        ]
+      : []),
+    ['Pedidos ao hotel', (r) => (r.pedidos ?? []).join(', ')],
+  ];
+
+  const campo = (v) => {
+    let t = String(v);
+    if (/^[=+\-@]/.test(t)) t = `'${t}`;
+    return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  const linhas = [colunas.map(([t]) => campo(t)).join(';'), ...lista.map((r) => colunas.map(([, f]) => campo(f(r))).join(';'))];
+  const blob = new Blob(['\uFEFF' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `leme-reservas-${hoje()}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  avisar(`${plural(lista.length, 'reserva exportada', 'reservas exportadas')} para um ficheiro CSV.`);
+}
+
 function vistaReserva(ref) {
   const r = reservasVisiveis().find((x) => x.ref === ref);
   if (!r) {
@@ -935,6 +1248,9 @@ function vistaReserva(ref) {
           <dt>Cliente</dt><dd>${r.titular.nome} ${r.titular.apelido}<small>${textoOcupacao(r.criterios)}</small></dd>
           <dt>Datas</dt><dd>${textoEstadia(r.criterios)}<small>Entrada a partir das ${formatarHora(entrada, d.fuso)}, ${d.hora}</small></dd>
           <dt>Quarto</dt><dd>${QUARTOS[r.opcao.quarto].nome}, ${REGIMES[r.opcao.regime].nome.toLowerCase()}${parceiro ? '' : html`<small>No fornecedor: “${r.opcao.descricaoQuarto}”</small>`}</dd>
+          ${r.pedidos?.length ? html`<dt>Pedidos</dt><dd>${r.pedidos.join(', ')}<small>Pedidos ao hotel, sem garantia</small></dd>` : ''}
+          ${r.opcao.noHotel?.length ? html`<dt>No hotel</dt><dd>${maiuscula(textoTaxas(r.opcao.noHotel))}<small>Paga pelo cliente no hotel</small></dd>` : ''}
+          ${r.refExterna ? html`<dt>${parceiro ? 'A sua referência' : 'Ref. do parceiro'}</dt><dd>${r.refExterna}</dd>` : ''}
         </dl>
       </section>
 
@@ -1159,19 +1475,21 @@ function desenharPainel() {
     <p class="painel-anuncio sr" role="status" aria-live="polite"></p>`);
 }
 
-function resumoOpcao(o, c) {
+function resumoOpcao(o, c, noHotel = o.noHotel ?? []) {
   const h = hotelDe(o.hotel);
   return html`<dl class="pares">
     <dt>Hotel</dt><dd>${h.nome}<small>${linhaHotel(h.codigo)}</small></dd>
     <dt>Estadia</dt><dd>${textoEstadia(c)}<small>${textoOcupacao(c)}</small></dd>
-    <dt>Quarto</dt><dd>${QUARTOS[o.quarto].nome}, ${REGIMES[o.regime].nome.toLowerCase()}${estado.papel === 'parceiro' ? '' : html`<small>${nomeFornecedor(o.fornecedor)}: “${o.descricaoQuarto}”</small>`}</dd>
+    <dt>Quarto</dt><dd>${QUARTOS[o.quarto].nome}, ${REGIMES[o.regime].nome.toLowerCase()}${anonimo() ? '' : html`<small>${nomeFornecedor(o.fornecedor)}: “${o.descricaoQuarto}”</small>`}</dd>
     <dt>Cancelamento</dt><dd>${cancelamentoDe(o, Date.now()).texto}</dd>
+    ${noHotel.length ? html`<dt>No hotel</dt><dd>${maiuscula(textoTaxas(noHotel))}<small>Paga pelo cliente no hotel, à parte deste preço</small></dd>` : ''}
   </dl>`;
 }
 
 function linhaPrecoFinal(o) {
+  if (emModoCliente()) return html`<p class="total">Preço <strong>${euros(paraCliente(o))}</strong></p>`;
   if (estado.papel === 'parceiro') {
-    return html`<p class="total">Preço NHCS <strong>${euros(o.preco.pvp)}</strong><span class="fraco">Para o seu cliente, com ${estado.pesquisa.comissao} %: ${euros(precoCliente(o.preco.pvp))}</span></p>`;
+    return html`<p class="total">Preço NHCS <strong>${euros(o.preco.pvp)}</strong><span class="fraco">Para o seu cliente, com ${estado.pesquisa.comissao} %: ${euros(paraCliente(o))}</span></p>`;
   }
   return html`<p class="total">Preço de venda <strong>${euros(o.preco.pvp)}</strong><span class="fraco">custo ${euros(o.preco.custo)}, margem ${euros(o.preco.margem)}</span></p>`;
 }
@@ -1180,15 +1498,20 @@ async function abrirReservar(id) {
   const r = estado.pesquisa.resultado;
   const bruta = r?.opcoes.find((x) => x.id === id);
   if (!bruta) return;
-  const opcao = comPreco(bruta, noitesEntre(r.criterios.entrada, r.criterios.saida), REGRAS[canal()]);
-  abrirPainel({ tipo: 'reservar', titulo: 'Reservar', passo: 'cotar', opcao, criterios: r.criterios });
+  await abrirReservarOpcao(bruta, r.criterios, taxasDoHotel(r.opcoes.filter((x) => x.hotel === bruta.hotel)));
+}
+
+async function abrirReservarOpcao(bruta, criterios, noHotel) {
+  const id = bruta.id;
+  const opcao = comPreco(bruta, noitesEntre(criterios.entrada, criterios.saida), REGRAS[canal()]);
+  abrirPainel({ tipo: 'reservar', titulo: 'Reservar', passo: 'cotar', opcao, criterios, noHotel });
   anunciar(`A confirmar o preço com o fornecedor.`);
   const q = await cotar(opcao, deps);
   if (estado.painel?.tipo !== 'reservar' || estado.painel.opcao.id !== id) return;
   if (q.estado === 'indisponivel') {
     estado.painel = { ...estado.painel, passo: 'indisponivel' };
   } else if (q.estado === 'mudou') {
-    estado.painel = { ...estado.painel, passo: 'mudou', nova: opcaoCotada(opcao, q.custo, r.criterios, canal()) };
+    estado.painel = { ...estado.painel, passo: 'mudou', nova: opcaoCotada(opcao, q.custo, criterios, canal()) };
   } else {
     estado.painel = { ...estado.painel, passo: 'dados', confirmadoAgora: true };
   }
@@ -1200,22 +1523,22 @@ function painelReservar(p) {
   const o = p.opcao;
   switch (p.passo) {
     case 'cotar':
-      return html`${resumoOpcao(o, p.criterios)}<p class="a-trabalhar" role="status">A confirmar o preço e a disponibilidade${estado.papel === 'parceiro' ? '' : ` com ${nomeFornecedor(o.fornecedor)}`}…</p>`;
+      return html`${resumoOpcao(o, p.criterios, p.noHotel)}<p class="a-trabalhar" role="status">A confirmar o preço e a disponibilidade${anonimo() ? '' : ` com ${nomeFornecedor(o.fornecedor)}`}…</p>`;
     case 'indisponivel':
-      return html`${resumoOpcao(o, p.criterios)}<p class="nota-alerta">${icone('alerta', 'icone mini')}Esta tarifa já não está disponível. Escolha outra opção nos resultados.</p>
+      return html`${resumoOpcao(o, p.criterios, p.noHotel)}<p class="nota-alerta">${icone('alerta', 'icone mini')}Esta tarifa já não está disponível. Escolha outra opção nos resultados.</p>
         <div class="acoes"><button type="button" class="botao" data-acao="fechar-painel" autofocus>Voltar aos resultados</button></div>`;
     case 'mudou': {
       const dif = p.nova.preco.pvp - o.preco.pvp;
-      return html`${resumoOpcao(o, p.criterios)}
+      return html`${resumoOpcao(o, p.criterios, p.noHotel)}
         <div class="nota-alerta bloco-alerta"><p>${icone('alerta', 'icone mini')}<strong>O preço mudou desde a pesquisa.</strong></p>
-          <p>${estado.papel === 'parceiro' ? html`Preço NHCS: ${euros(o.preco.pvp)} passa a ${euros(p.nova.preco.pvp)} (${formatarDiferenca(dif)}).` : html`Custo: ${euros(o.preco.custo)} passa a ${euros(p.nova.preco.custo)} (${formatarDiferenca(p.nova.preco.custo - o.preco.custo)}). Preço de venda: ${euros(o.preco.pvp)} passa a ${euros(p.nova.preco.pvp)}.`}</p></div>
+          <p>${!veInterno() ? html`Preço: ${euros(precoVisivel(o))} passa a ${euros(precoVisivel(p.nova))} (${formatarDiferenca(precoVisivel(p.nova) - precoVisivel(o))}).` : html`Custo: ${euros(o.preco.custo)} passa a ${euros(p.nova.preco.custo)} (${formatarDiferenca(p.nova.preco.custo - o.preco.custo)}). Preço de venda: ${euros(o.preco.pvp)} passa a ${euros(p.nova.preco.pvp)}.`}</p></div>
         <div class="acoes">
           <button type="button" class="botao" data-acao="aceitar-preco" autofocus>Continuar com o preço novo</button>
           <button type="button" class="botao contorno" data-acao="fechar-painel">Escolher outra opção</button>
         </div>`;
     }
     case 'dados':
-      return html`${resumoOpcao(o, p.criterios)}
+      return html`${resumoOpcao(o, p.criterios, p.noHotel)}
         ${p.confirmadoAgora ? html`<p class="ok-linha">${icone('certo', 'icone mini')}Preço e disponibilidade confirmados agora mesmo.</p>` : ''}
         ${linhaPrecoFinal(o)}
         <form class="form-painel" data-acao-form="confirmar-reserva" novalidate>
@@ -1224,6 +1547,13 @@ function painelReservar(p) {
             <label class="campo claro"><span>Apelido</span><input name="apelido" required autocomplete="off"></label>
           </div>
           <p class="fraco">Use nomes fictícios: isto é uma demonstração e fica só neste browser.</p>
+          <fieldset class="pedidos">
+            <legend>Pedidos ao hotel <span class="fraco">(opcional)</span></legend>
+            <div class="chips">${PEDIDOS.map((t) => html`<label class="chip"><input type="checkbox" name="pedido" value="${t}"><span>${t}</span></label>`)}</div>
+            <label class="campo claro"><span>Outro pedido</span><input name="outro" maxlength="120" autocomplete="off"></label>
+            <p class="fraco">Vão com a reserva. O hotel faz o que puder, mas não os garante.</p>
+          </fieldset>
+          ${estado.papel === 'parceiro' ? html`<label class="campo claro"><span>A sua referência <span class="fraco">(opcional)</span></span><input name="refExterna" maxlength="30" autocomplete="off"></label>` : ''}
           <p class="erro-form" role="alert"></p>
           <div class="acoes">
             <button type="submit" class="botao">${o.estado === 'RQ' ? 'Enviar o pedido ao hotel' : 'Confirmar a reserva'}</button>
@@ -1231,15 +1561,15 @@ function painelReservar(p) {
           </div>
         </form>`;
     case 'a_reservar':
-      return html`${resumoOpcao(o, p.criterios)}<p class="a-trabalhar" role="status">A reservar${estado.papel === 'parceiro' ? '' : ` em ${nomeFornecedor(o.fornecedor)}`} e a abrir o processo na Optigest…</p>`;
+      return html`${resumoOpcao(o, p.criterios, p.noHotel)}<p class="a-trabalhar" role="status">A reservar${anonimo() ? '' : ` em ${nomeFornecedor(o.fornecedor)}`} e a abrir o processo na Optigest…</p>`;
     case 'feito': {
       const r = p.reserva;
       const titulo = r.estado === 'confirmada' ? 'Reserva confirmada' : r.estado === 'pendente' ? 'Pedido enviado ao hotel' : 'A reserva não foi feita';
       return html`<p class="resultado resultado-${r.estado}">${icone(r.estado === 'confirmada' ? 'certo' : r.estado === 'pendente' ? 'relogio' : 'alerta')}<strong>${titulo}</strong></p>
         <dl class="pares">
           <dt>Referência</dt><dd>${r.ref}</dd>
-          ${r.localizador && estado.papel !== 'parceiro' ? html`<dt>Localizador</dt><dd>${r.localizador}<small>${nomeFornecedor(r.opcao.fornecedor)}</small></dd>` : ''}
-          ${r.processo && estado.papel !== 'parceiro' ? html`<dt>Optigest</dt><dd>processo ${r.processo}${r.voucher ? html`<small>voucher ${r.voucher}</small>` : ''}</dd>` : ''}
+          ${r.localizador && !anonimo() ? html`<dt>Localizador</dt><dd>${r.localizador}<small>${nomeFornecedor(r.opcao.fornecedor)}</small></dd>` : ''}
+          ${r.processo && !anonimo() ? html`<dt>Optigest</dt><dd>processo ${r.processo}${r.voucher ? html`<small>voucher ${r.voucher}</small>` : ''}</dd>` : ''}
         </dl>
         ${r.estado === 'pendente' ? html`<p>O hotel tem de confirmar. A reserva aparece em “À espera do hotel” até haver resposta.</p>` : ''}
         <div class="acoes">
@@ -1258,11 +1588,24 @@ async function confirmarReserva(form) {
     form.querySelector('.erro-form').textContent = 'Falta o nome ou o apelido do titular.';
     return;
   }
+  const outro = String(d.get('outro') ?? '').trim();
+  const pedidos = [...d.getAll('pedido').map(String), ...(outro ? [outro] : [])];
+  const refExterna = String(d.get('refExterna') ?? '').trim();
   estado.painel = { ...p, passo: 'a_reservar' };
   desenharPainel();
   const referencia = proximaReferencia(estado.dados.reservas.map((r) => r.ref), ano());
   const r = await reservar(
-    { referencia, opcao: p.opcao, criterios: p.criterios, titular, canal: canal(), quem: estado.papel === 'parceiro' ? 'parceiro' : 'agente' },
+    {
+      referencia,
+
+      opcao: { ...p.opcao, noHotel: p.noHotel?.length ? p.noHotel : (p.opcao.noHotel ?? []) },
+      criterios: p.criterios,
+      titular,
+      canal: canal(),
+      quem: estado.papel === 'parceiro' ? 'parceiro' : 'agente',
+      ...(pedidos.length ? { pedidos } : {}),
+      ...(refExterna ? { refExterna } : {}),
+    },
     deps,
   );
   trocarReserva(r);
@@ -1374,6 +1717,36 @@ const ACOES = {
     $('h1')?.focus();
   },
   reservar: (el) => abrirReservar(el.dataset.opcao),
+  proposta: (el) => alternarNaProposta(el.dataset.opcao),
+  'reservar-proposta': (el) => {
+    const l = linhaDaProposta(el.dataset.proposta, Number(el.dataset.linha));
+    if (l) abrirReservarOpcao(l.opcao, l.criterios, l.noHotel);
+  },
+  'tirar-proposta': (el) => {
+    estado.rascunho.linhas.splice(Number(el.dataset.linha), 1);
+    if (!estado.rascunho.linhas.length) delete estado.rascunho.desde;
+    guardar();
+    desenhar();
+    $('#conteudo h1')?.focus();
+    anunciar(`Tirada da proposta. Ficam ${plural(estado.rascunho.linhas.length, 'opção', 'opções')}.`);
+  },
+  'esvaziar-proposta': () => {
+    estado.rascunho = { para: '', linhas: [] };
+    guardar();
+    desenhar();
+    $('#conteudo h1')?.focus();
+    avisar('A proposta ficou vazia.');
+  },
+  'copiar-proposta': (el) => copiarProposta(propostasVisiveis().find((p) => p.id === el.dataset.proposta)),
+  imprimir: () => window.print(),
+  'limpar-filtros': () => {
+    estado.pesquisa.filtros = filtrosVazios();
+    $('#resultados').innerHTML = valor(resultados());
+    $('#resultados [data-acao-mudar="ordem"]')?.focus();
+    anunciar(`Sem filtros: ${plural(gruposAtuais().length, 'hotel', 'hotéis')}.`);
+  },
+  'exportar-reservas': () => exportarReservas(),
+  'modo-cliente': () => alternarModoCliente(),
   'aceitar-preco': () => {
     const p = estado.painel;
     estado.painel = { ...p, passo: 'dados', opcao: p.nova, confirmadoAgora: false };
@@ -1499,6 +1872,9 @@ document.addEventListener('submit', (e) => {
   } else if (form.dataset.acaoForm === 'confirmar-reserva') {
     e.preventDefault();
     confirmarReserva(form);
+  } else if (form.dataset.acaoForm === 'guardar-proposta') {
+    e.preventDefault();
+    guardarProposta(form);
   }
 });
 
@@ -1506,7 +1882,10 @@ document.addEventListener('change', (e) => {
   const el = e.target;
   if (el.id === 'papel') {
     estado.papel = el.value;
+
+    if (estado.rascunho.canal && estado.rascunho.canal !== canal()) estado.rascunho = { para: '', linhas: [] };
     guardar();
+    desenharModoCliente();
     desenharMiniLigacoes();
     const inicial = `#/${areaInicial(estado.papel)}`;
     if (location.hash !== inicial) location.hash = inicial;
@@ -1518,6 +1897,9 @@ document.addEventListener('change', (e) => {
     const f = estado.pesquisa.filtros;
     if (el.dataset.filtro === 'fornecedor') {
       f.fornecedores = el.checked ? [...f.fornecedores, el.value] : f.fornecedores.filter((x) => x !== el.value);
+    } else if (el.dataset.filtro === 'estrela') {
+      const n = Number(el.value);
+      f.estrelas = el.checked ? [...f.estrelas, n] : f.estrelas.filter((x) => x !== n);
     } else {
       f[el.dataset.filtro] = el.checked;
     }
@@ -1529,11 +1911,18 @@ document.addEventListener('change', (e) => {
     redesenharResultados(el);
     return;
   }
+  if (el.dataset.acaoMudar === 'zona' || el.dataset.acaoMudar === 'precoMax') {
+    estado.pesquisa.filtros[el.dataset.acaoMudar] = el.dataset.acaoMudar === 'zona' ? el.value : Number(el.value);
+    redesenharResultados(el);
+    return;
+  }
   if (el.form?.id === 'form-pesquisa' && el.name === 'criancas') {
 
     const lido = lerFormulario(el.form);
     const anterior = estado.pesquisa.criterios;
-    estado.pesquisa.criterios = lido.entrada ? lido : { ...lido, entrada: anterior.entrada, saida: anterior.saida };
+    const comDestino = lido.destino ? lido : { ...lido, destino: anterior.destino };
+    estado.pesquisa.criterios = comDestino.entrada ? comDestino : { ...comDestino, entrada: anterior.entrada, saida: anterior.saida };
+    estado.pesquisa.lugar = String(new FormData(el.form).get('lugar') ?? '');
     const nome = el.name;
     $('#conteudo').innerHTML = valor(vistaPesquisa());
     $(`#form-pesquisa [name="${nome}"]`)?.focus();
@@ -1550,6 +1939,21 @@ document.addEventListener('input', (e) => {
       el.espera = setTimeout(() => redesenharResultados(el), 250);
     }
   }
+  if (el.dataset.acaoMudar === 'nome') {
+    estado.pesquisa.filtros.nome = el.value;
+    clearTimeout(el.espera);
+    el.espera = setTimeout(() => {
+      const pos = el.selectionStart;
+      redesenharResultados(el);
+      $('#resultados [data-acao-mudar="nome"]')?.setSelectionRange(pos, pos);
+    }, 250);
+  }
+  if (el.dataset.acaoMudar === 'para') {
+    estado.rascunho.para = el.value.slice(0, 60);
+    guardar();
+    const alvo = $('#previsao-para');
+    if (alvo) alvo.textContent = el.value.trim() ? ` para ${el.value.trim()}` : '';
+  }
   if (el.dataset.acaoMudar === 'procura') {
     estado.reservas.procura = el.value;
     clearTimeout(el.espera);
@@ -1564,7 +1968,7 @@ document.addEventListener('input', (e) => {
 });
 
 function redesenharResultados(origem) {
-  const chave = origem.dataset.filtro ? `[data-filtro="${origem.dataset.filtro}"]${origem.value && origem.dataset.filtro === 'fornecedor' ? `[value="${origem.value}"]` : ''}` : `[data-acao-mudar="${origem.dataset.acaoMudar}"]`;
+  const chave = origem.dataset.filtro ? `[data-filtro="${origem.dataset.filtro}"]${origem.value && ['fornecedor', 'estrela'].includes(origem.dataset.filtro) ? `[value="${origem.value}"]` : ''}` : `[data-acao-mudar="${origem.dataset.acaoMudar}"]`;
   $('#resultados').innerHTML = valor(resultados());
   $(`#resultados ${chave}`)?.focus();
   anunciar(`${plural(gruposAtuais().length, 'hotel', 'hotéis')}.`);
@@ -1573,6 +1977,7 @@ function redesenharResultados(origem) {
 const VISTAS = {
   hoje: vistaHoje,
   pesquisa: vistaPesquisa,
+  propostas: vistaPropostas,
   reservas: (param) => (param ? vistaReserva(param) : vistaReservas()),
   faturas: vistaFaturas,
   ligacoes: vistaLigacoes,
@@ -1600,7 +2005,37 @@ function mudarDeEcra(focar = true) {
 
 window.addEventListener('hashchange', () => mudarDeEcra());
 
+function desenharModoCliente() {
+  const b = $('#modo-cliente');
+
+  if (!b.querySelector('svg')) b.insertAdjacentHTML('afterbegin', valor(icone('olho', 'icone mini')));
+  b.hidden = estado.papel === 'tecnica';
+  b.setAttribute('aria-pressed', String(emModoCliente()));
+  $('#faixa-cliente').hidden = !emModoCliente();
+  document.documentElement.toggleAttribute('data-modo-cliente', emModoCliente());
+}
+
+function alternarModoCliente() {
+  if (estado.papel === 'tecnica') return;
+  estado.modoCliente = !estado.modoCliente;
+  guardar();
+  desenharModoCliente();
+  desenharMiniLigacoes();
+  if (emModoCliente() && !AREAS_CLIENTE.includes(estado.rota.area)) location.hash = '#/pesquisa';
+  else desenhar();
+  if (document.activeElement === document.body) $('#modo-cliente').focus();
+  anunciar(emModoCliente() ? 'Ecrã do cliente: sem custos, margens nem fornecedores.' : 'Ecrã do cliente desligado.');
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'R' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  e.preventDefault();
+  alternarModoCliente();
+});
+
 desenharPapel();
+desenharModoCliente();
 desenharMiniLigacoes();
 desenhar();
 document.documentElement.dataset.pronto = '';

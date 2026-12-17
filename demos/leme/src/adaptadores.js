@@ -34,6 +34,26 @@ function politica(
   return { politica: lidas.length ? { tipo: 'reembolsavel', penalizacoes: lidas } : { tipo: 'nao_reembolsavel' } };
 }
 
+const TAXAS_HOTELX                                     = { CITY_TAX: 'taxa_turistica', RESORT_FEE: 'resort_fee' };
+const TAXAS_DIRETO                                     = { city_tax: 'taxa_turistica', resort_fee: 'resort_fee' };
+const TAXAS_PROPRIAS                                     = { taxa_turistica: 'taxa_turistica', resort_fee: 'resort_fee' };
+
+const TAXA_ILEGIVEL = 'Uma taxa a pagar no hotel veio sem valor ou sem moeda legível e ficou de fora.';
+
+function taxaNoHotel(
+  tipo                      ,
+  descricao        ,
+  valor        ,
+  moeda        ,
+  avisos                     ,
+)                {
+  if (!Number.isFinite(valor) || valor < 0 || !/^[A-Z]{3}$/.test(moeda)) {
+    contar(avisos, TAXA_ILEGIVEL);
+    return [];
+  }
+  return [{ tipo: tipo ?? 'outra', descricao, valor: Math.round(valor), moeda }];
+}
+
 function contar(avisos                     , texto        ) {
   avisos.set(texto, (avisos.get(texto) ?? 0) + 1);
 }
@@ -93,6 +113,9 @@ export function deHotelX(r                , f                  , c           )  
       custo,
       ...(o.price.binding ? { pvpMinimo: deEuros(o.price.gross) } : {}),
       cancelamento: pol.politica,
+      noHotel: (o.fees ?? [])
+        .filter((x) => !x.includedInPrice)
+        .flatMap((x) => taxaNoHotel(TAXAS_HOTELX[x.code], x.description, x.amount * 100, x.currency, avisos)),
       avisos: pol.politica.tipo === 'por_confirmar' ? [pol.politica.motivo] : [],
     });
   }
@@ -140,6 +163,9 @@ export function deDireto(r                , f                  )            {
         custo,
         ...(t.payment.fixed_price ? { pvpMinimo: deEuros(Number(t.payment.show_amount)) } : {}),
         cancelamento: pol.politica,
+        noHotel: (t.payment.taxes ?? [])
+          .filter((x) => !x.included_by_supplier)
+          .flatMap((x) => taxaNoHotel(TAXAS_DIRETO[x.name], x.name, Number(x.amount) * 100, x.currency_code, avisos)),
         avisos: pol.politica.tipo === 'por_confirmar' ? [pol.politica.motivo] : [],
       });
     }
@@ -184,6 +210,7 @@ export function dePropria(r                 , f                  , c           )
         pagamento: 'agencia',
         custo: t.liquido,
         cancelamento: pol.politica,
+        noHotel: (t.taxasNoHotel ?? []).flatMap((x) => taxaNoHotel(TAXAS_PROPRIAS[x.tipo], x.tipo, x.valor, x.moeda, avisos)),
         avisos: [],
       });
     }

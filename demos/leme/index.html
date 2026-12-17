@@ -32,11 +32,15 @@
   <div class="corpo">
     <header class="topo">
       <p class="aviso-demo"><strong>Demonstração.</strong> <span class="longo">Dados simulados, hotéis e clientes fictícios. Nada é reservado.</span><span class="curto">Dados fictícios.</span></p>
+      <button type="button" class="modo-cliente" id="modo-cliente" data-acao="modo-cliente" aria-pressed="false" aria-keyshortcuts="Shift+R" title="Esconde custos, margens e fornecedores (Shift+R)" hidden>
+        <span>Ecrã do cliente</span>
+      </button>
       <div class="papel">
         <label for="papel">Ver como</label>
         <select id="papel"></select>
       </div>
     </header>
+    <p class="faixa-cliente" id="faixa-cliente" hidden>Ecrã do cliente: sem custos, margens nem fornecedores. Shift+R volta ao normal.</p>
     <main id="conteudo" class="conteudo" tabindex="-1">
       <noscript><p class="sem-js">Esta demonstração precisa de JavaScript.</p></noscript>
     </main>

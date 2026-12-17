@@ -42,6 +42,33 @@ function cabe(q            , o          )          {
   return o.adultos + o.criancas.filter((i) => i >= 2).length <= QUARTOS[q].capacidade;
 }
 
+const TAXA_TURISTICA                                                                                           = {
+  LIS: { porNoite: 400, idadeMinima: 13, maxNoites: 7 },
+  OPO: { porNoite: 300, idadeMinima: 14, maxNoites: 7 },
+};
+
+const RESORT_FEE                                   = {
+  LAS01: 5500,
+  LAS02: 4500,
+  LAS03: 3000,
+  LAS04: 4000,
+  LAS05: 3500,
+  LAS06: 2500,
+};
+
+export function taxasDaEstadia(h       , c           )                 {
+  const noites = noitesEntre(c.entrada, c.saida);
+  const out                 = [];
+  const t = TAXA_TURISTICA[h.destino];
+  if (t && noites > 0) {
+    const pagam = c.quartos.reduce((s, o) => s + o.adultos + o.criancas.filter((i) => i >= t.idadeMinima).length, 0);
+    out.push({ tipo: 'taxa_turistica', valor: t.porNoite * pagam * Math.min(noites, t.maxNoites), moeda: 'EUR' });
+  }
+  const fee = RESORT_FEE[h.codigo];
+  if (fee && noites > 0) out.push({ tipo: 'resort_fee', valor: fee * noites * c.quartos.length, moeda: 'USD' });
+  return out;
+}
+
 function tarifasDe(f                  , h       , c           )           {
   const noites = noitesEntre(c.entrada, c.saida);
   if (noites < 1) return [];
@@ -54,6 +81,7 @@ function tarifasDe(f                  , h       , c           )           {
   const diasDeAntecedencia = proprio ? 2 : escolher(r, [1, 2, 3, 7]         );
   const regimes = h.regimes.filter((reg, i) => i === 0 || proprio || r() > 0.22);
   const quartos = h.quartos.filter((q) => c.quartos.every((o) => cabe(q, o)));
+  const noHotel = taxasDaEstadia(h, c);
 
   const noitesBase           = [];
   for (let i = 0; i < noites; i++) noitesBase.push(h.base * fatorNoite(h, somarDias(c.entrada, i)));
@@ -91,6 +119,7 @@ function tarifasDe(f                  , h       , c           )           {
           gratisAte,
           umaNoite: Math.round(custo / noites),
           diaDeEntrada,
+          noHotel,
         });
       }
     }
@@ -139,6 +168,23 @@ function emHotelX(f                  , tarifas                   , c           )
             ],
           }
         : { refundable: false, cancelPenalties: [] },
+
+      ...(f === 'TBO'
+        ? {}
+        : {
+            fees: [
+              ...t.noHotel.map((x) => ({
+                code: x.tipo === 'taxa_turistica' ? 'CITY_TAX' : 'RESORT_FEE',
+                description: x.tipo === 'taxa_turistica' ? 'City tax' : 'Resort fee',
+                includedInPrice: false,
+                currency: x.moeda,
+                amount: decimal(x.valor),
+              })),
+              ...(f === 'W2M'
+                ? [{ code: 'VAT', description: 'VAT', includedInPrice: true, currency: 'EUR', amount: decimal(Math.round(t.custo * 0.06)) }]
+                : []),
+            ],
+          }),
     };
   });
   return { hotelX: { search: { options, errors: [] } } };
@@ -161,6 +207,12 @@ function emDireto(tarifas                   )                 {
         show_amount: decimal(t.balcao).toFixed(2),
         currency_code: 'EUR',
         fixed_price: t.obrigatoria,
+        taxes: t.noHotel.map((x) => ({
+          name: x.tipo === 'taxa_turistica' ? 'city_tax' : 'resort_fee',
+          included_by_supplier: false,
+          amount: decimal(x.valor).toFixed(2),
+          currency_code: x.moeda,
+        })),
         cancellation: t.reembolsavel
           ? {
               free_cancellation_before: utc(t.gratisAte),
@@ -195,6 +247,7 @@ function emProprio(tarifas                   )                  {
         regime: codigos.regimes[t.regime],
         liquido: t.custo,
         gratisAte: t.gratisAte.iso,
+        taxasNoHotel: t.noHotel.map((x) => ({ tipo: x.tipo, valor: x.valor, moeda: x.moeda })),
       },
     ]);
   }

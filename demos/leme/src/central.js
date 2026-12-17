@@ -11,9 +11,11 @@ import { mudarEstado, comEvento,                                                
 import { podeChamar, registar,            } from './saude.js';
 import { instanteNoFuso, noitesEntre } from './tempo.js';
 
+import { FUSO_DA_AGENCIA } from './textos.js';
+
 export const LIMITE_PESQUISA_MS = 2400;
 
-export const FUSO_DA_AGENCIA = 'Europe/Lisbon';
+export { FUSO_DA_AGENCIA };
 
 export async function pesquisar(
   c           ,
@@ -103,7 +105,8 @@ export function opcaoCotada(o               , custo          , c           , can
 
 export async function reservar(p                 , deps              )                   {
   const sim = deps.simuladores[p.opcao.fornecedor];
-  const criada = evento(deps, p.quem, `Pedido de reserva enviado a ${sim.fornecedor.nome}.${p.nota ? ' ' + p.nota : ''}`);
+  const pedidos = p.pedidos?.length ? ` Pedidos ao hotel, sem garantia: ${p.pedidos.join(', ').toLowerCase()}.` : '';
+  const criada = evento(deps, p.quem, `Pedido de reserva enviado a ${sim.fornecedor.nome}.${p.nota ? ' ' + p.nota : ''}${pedidos}`);
   const resposta = await sim.reservar({ opcao: p.opcao, referencia: p.referencia, titular: p.titular });
   const base          = {
     ref: p.referencia,
@@ -114,6 +117,8 @@ export async function reservar(p                 , deps              )          
     estado: 'pendente',
     criadaEm: criada.quando,
     historico: [criada],
+    ...(p.pedidos?.length ? { pedidos: p.pedidos } : {}),
+    ...(p.refExterna ? { refExterna: p.refExterna } : {}),
   };
   if (resposta.estado === 'falhou') {
     return { ...base, estado: 'falhou', historico: [...base.historico, evento(deps, 'fornecedor', resposta.motivo)] };

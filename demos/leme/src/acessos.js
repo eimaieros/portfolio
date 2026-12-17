@@ -1,12 +1,13 @@
 export const PAPEIS                                                                            = {
-  nhcs: { nome: 'Equipa NHCS', areas: ['hoje', 'pesquisa', 'reservas', 'faturas', 'ligacoes', 'autonomia'] },
-  parceiro: { nome: 'Agente parceiro', areas: ['pesquisa', 'reservas'] },
+  nhcs: { nome: 'Equipa NHCS', areas: ['hoje', 'pesquisa', 'propostas', 'reservas', 'faturas', 'ligacoes', 'autonomia'] },
+  parceiro: { nome: 'Agente parceiro', areas: ['pesquisa', 'propostas', 'reservas'] },
   tecnica: { nome: 'Equipa técnica', areas: ['ligacoes', 'autonomia'] },
 };
 
 export const NOME_AREA                       = {
   hoje: 'Hoje',
   pesquisa: 'Pesquisa',
+  propostas: 'Propostas',
   reservas: 'Reservas',
   faturas: 'Faturas',
   ligacoes: 'Ligações',

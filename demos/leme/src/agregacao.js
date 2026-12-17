@@ -2,6 +2,12 @@ import { hotel as hotelDe, FORNECEDORES,                                        
 import { avaliar } from './cancelamento.js';
 import { precoDeVenda,                             } from './preco.js';
 
+export function taxasDoHotel(opcoes                  )                         {
+  let melhor                         = [];
+  for (const o of opcoes) if (o.noHotel.length > melhor.length) melhor = o.noHotel;
+  return melhor;
+}
+
 const ORDEM_FORNECEDOR = new Map(FORNECEDORES.map((f, i) => [f.codigo, i]));
 
 export function chaveDoProduto(o       )         {
@@ -55,6 +61,7 @@ export function agregar(opcoes                  , noites        , regra         
       ...(melhorReembolsavel ? { melhorReembolsavel } : {}),
       fornecedores,
       mesmoProduto,
+      noHotel: taxasDoHotel(lista),
     });
   }
   return ordenar(grupos, 'preco', agora);
